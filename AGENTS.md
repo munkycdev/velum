@@ -135,6 +135,33 @@ Production hardening will come later.
 
 ---
 
+## Definition of Done (Non-Negotiable)
+
+### 10. Any change is only considered complete when:
+
+1) Tests are created at all places that make sense
+   - Unit tests for pure logic and domain/application behavior
+   - Integration tests for API endpoints, persistence, and auth boundaries (when present)
+
+2) All tests are run locally and passing. The solution builds.
+   - `dotnet run Velum.sln`
+   - `dotnet test Velum.sln`
+
+3) If a change introduces a bugfix, a test must be added that would have failed before the fix.
+
+4) If a change adds a new feature or endpoint, integration tests must cover the happy path and at least one failure case.
+
+5) No TODO is allowed as a substitute for tests unless explicitly approved in the prompt, with a follow-up ticket noted.
+
+Claude must:
+- Add tests alongside production code
+- Run all tests before declaring completion
+- Include the exact commands used and confirm results
+- All warnings should be considered errors and be fixed
+- If tests are not feasible for a portion of code, explain why, propose a testable refactor, and implement that refactor.
+
+---
+
 ## What To Do When Unsure
 
 If you are unsure about:

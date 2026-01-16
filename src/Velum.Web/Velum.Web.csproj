@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Velum.Application\Velum.Application.csproj" />
+    <ProjectReference Include="..\Velum.Infrastructure\Velum.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <InternalsVisibleTo>Velum.IntegrationTests</InternalsVisibleTo>
+  </PropertyGroup>
+
+</Project>
