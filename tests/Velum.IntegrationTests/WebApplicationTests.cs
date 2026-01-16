@@ -4,12 +4,12 @@ using System.Net;
 
 namespace Velum.IntegrationTests;
 
-public class WebApplicationTests : IClassFixture<WebApplicationFactory<Program>>
+public class WebApplicationTests : IClassFixture<VelumWebApplicationFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly VelumWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
-    public WebApplicationTests(WebApplicationFactory<Program> factory)
+    public WebApplicationTests(VelumWebApplicationFactory factory)
     {
         _factory = factory;
         _client = factory.CreateClient();

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Velum.Application.Services;
 
 namespace Velum.Application;
 
@@ -6,7 +7,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        // Placeholder for future application services
+        // Register UserContext as scoped (per-request)
+        services.AddScoped<UserContext>();
+        
         return services;
     }
 }
