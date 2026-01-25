@@ -1,80 +1,18 @@
-# Velum Implementation Plan (Staged)
+# Velum Implementation Plan
 
-This document defines the staged implementation plan for Velum. Each stage is written as if it were its own standalone markdown file. We are keeping them together for now to avoid fragmentation, but they are intentionally structured so they can be split into one file per stage without rewriting content.
-
----
-
-## Stage 0 — Local Development Scaffold + Dev Auth
-
-### Goal
-Establish a stable local development environment using Docker-hosted SQL Server, EF Core migrations, and dev authentication. This stage ensures Velum can boot, persist data, and correctly scope all data to a user before any product features are built.
-
-### Scope
-- Docker Desktop–hosted SQL Server
-- EF Core DbContext and migrations
-- Dev authentication via a stable local user identity
-- Minimal UI shell with navigation
-
-### Key Decisions
-- SQL Server runs locally via docker-compose
-- All user-scoped data uses a string-based UserId (GUID format)
-- Dev auth is the default for local development
-- Database migrations apply automatically in Development
-
-### Exit Criteria
-- `docker compose up -d` starts SQL Server
-- `dotnet run` starts the web app
-- Migrations apply successfully on startup
-- A dev user is created or upserted in the database
-- The UI displays the current dev user (debug-only)
+This document defines the implementation roadmap for Velum. For details on what has been built, see `TechnicalDesign.md` and `AIDesign.md`.
 
 ---
 
-## Stage 1 — Notes Module MVP (Source of Truth)
+## Stage 1 — Conversation Foundation
 
-### Goal
-Create a calm, low-friction space for written thinking. Notes are the primary source of truth in Velum and must be usable before any AI or derived understanding is introduced.
+**Status: COMPLETE**
 
-### Scope
-- Note threads (lists of conversations)
-- Note messages (user-authored only)
-- Create, rename, and delete note threads
-- Append messages to a thread
-- Home page shows recent activity
-
-### Data Model
-- NoteThread (UserId, Title, CreatedAt, UpdatedAt)
-- NoteMessage (ThreadId, UserId, Role, Content, CreatedAt)
-
-### Exit Criteria
-- A user can create a thread and add messages
-- Notes persist across restarts
-- All data is correctly scoped to the current user
+Established the core conversation system with AI integration foundation, including persistent conversations and messages, domain events, background job infrastructure, and summarization with full provenance tracking. See `TechnicalDesign.md` for technical details and `AIDesign.md` for AI behavior specifications.
 
 ---
 
-## Stage 2 — Dev Auth Hardening + User Scoping
-
-### Goal
-Ensure all data access is correctly scoped to a user and that user identity is consistently available across the application.
-
-### Scope
-- Introduce `ICurrentUser` abstraction
-- Centralize user resolution logic
-- Enforce UserId filtering at the service layer
-
-### Key Principles
-- UI never decides who the current user is
-- Services assume a valid current user
-- No unauthenticated data access paths
-
-### Exit Criteria
-- All queries are user-scoped
-- No data leakage is possible via URL manipulation
-
----
-
-## Stage 3 — Profile Module (Identity Memory)
+## Stage 2 — Profile Module (Identity Memory)
 
 ### Goal
 Capture stable identity information that anchors reflection and future AI behavior. This is not a resume; it is identity context.
@@ -90,11 +28,13 @@ Capture stable identity information that anchors reflection and future AI behavi
 ### Exit Criteria
 - Profile is editable and persisted
 - Profile updates are timestamped
-- Profile data is ready to be injected into AI prompts later
+- Profile data is ready to be injected into AI prompts
+
+### Status: NOT STARTED
 
 ---
 
-## Stage 4 — Experience Module (Structured History)
+## Stage 3 — Experience Module (Structured History)
 
 ### Goal
 Allow users to structure their professional or personal history without forcing polish. Experiences give shape to reflection.
@@ -102,20 +42,22 @@ Allow users to structure their professional or personal history without forcing 
 ### Scope
 - Jobs CRUD
 - Experiences CRUD under a job
-- Optional linking of note threads to experiences
+- Optional linking of conversations to experiences
 
 ### Data Model
 - Job (UserId, Company, Role, StartDate, EndDate)
 - Experience (JobId, Title, Description, Outcomes)
-- ExperienceNoteLink (ExperienceId, NoteThreadId)
+- ExperienceConversationLink (ExperienceId, ConversationId)
 
 ### Exit Criteria
 - Users can model real-world experience
-- Notes can be contextually attached to experiences
+- Conversations can be contextually attached to experiences
+
+### Status: NOT STARTED
 
 ---
 
-## Stage 5 — Understanding Foundation (No AI Yet)
+## Stage 4 — Understanding Foundation (No AI Yet)
 
 ### Goal
 Lay the groundwork for derived understanding with explicit provenance. AI will assist later, but the model must exist first.
@@ -124,7 +66,7 @@ Lay the groundwork for derived understanding with explicit provenance. AI will a
 - Themes
 - Claims
 - Canon facts
-- Evidence links back to notes and messages
+- Evidence links back to conversations and messages
 
 ### Principles
 - Nothing is derived without evidence
@@ -132,41 +74,47 @@ Lay the groundwork for derived understanding with explicit provenance. AI will a
 - Manual creation is allowed before AI automation
 
 ### Exit Criteria
-- Users can create themes and attach notes as evidence
+- Users can create themes and attach conversations as evidence
 - The data model enforces provenance
 
+### Status: NOT STARTED
+
 ---
 
-## Stage 6 — AI Thought Partner Integration
+## Stage 5 — AI Provider Integration
 
 ### Goal
-Introduce AI as a reflective partner, not an oracle. AI outputs must be explainable and grounded in user data.
+Connect to real AI services for conversation responses and summarization.
 
 ### Scope
-- Assistant messages in note threads
-- Prompt assembly using:
-  - Recent messages
-  - Profile context
-  - Explicit behavioral rules
-- Persist AI metadata (model, prompt hash, evidence used)
+- Azure OpenAI integration
+- Model selection and configuration
+- Production prompt templates
+- Token counting and limits
 
 ### Exit Criteria
-- AI responses are stored and reviewable
-- Context used for each response is traceable
+- Real AI responses in conversations
+- Summarization uses production models
+- Cost tracking infrastructure in place
+
+### Status: FOUNDATION COMPLETE (stub implementation exists)
 
 ---
 
-## Stage 7 — Search Module
+## Stage 6 — Search Module
 
 ### Goal
-Enable fast retrieval across notes and experiences. Search is supportive, not core.
+Enable fast retrieval across conversations and experiences. Search is supportive, not core.
 
 ### Scope
-- Full-text search over notes and experiences
+- Full-text search over conversations and experiences
 - Result snippets with context
+- Azure AI Search integration
 
 ### Exit Criteria
 - Search returns relevant, scoped results quickly
+
+### Status: NOT STARTED
 
 ---
 
@@ -177,10 +125,11 @@ Move from local-first to production infrastructure with minimal disruption.
 
 ### Scope
 - Azure SQL
-- Production auth provider
+- Production auth provider (Auth0)
 - Infrastructure scripts and pipelines
 
 ### Exit Criteria
 - Environment switch is configuration-driven
 - No core code rewrites required
 
+### Status: NOT STARTED

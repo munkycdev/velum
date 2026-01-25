@@ -2,9 +2,9 @@ namespace Velum.Application.Services;
 
 public class UserContext
 {
-    private int? _userId;
+    private Guid? _userId;
 
-    public int UserId
+    public Guid UserId
     {
         get
         {
@@ -17,13 +17,13 @@ public class UserContext
     }
 
     public bool IsResolved => _userId.HasValue;
-    public bool IsAuthenticated => _userId.HasValue && _userId.Value > 0;
+    public bool IsAuthenticated => _userId.HasValue && _userId.Value != Guid.Empty;
 
-    public void SetUserId(int userId)
+    public void SetUserId(Guid userId)
     {
-        if (userId <= 0)
+        if (userId == Guid.Empty)
         {
-            throw new ArgumentException("UserId must be greater than 0.", nameof(userId));
+            throw new ArgumentException("UserId cannot be an empty GUID.", nameof(userId));
         }
         _userId = userId;
     }

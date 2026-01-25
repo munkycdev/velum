@@ -16,6 +16,8 @@ namespace Velum.IntegrationTests;
 /// </summary>
 public class VelumWebApplicationFactory : WebApplicationFactory<Program>
 {
+    private readonly string _databaseName = $"TestDatabase_{Guid.NewGuid()}";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -36,10 +38,10 @@ public class VelumWebApplicationFactory : WebApplicationFactory<Program>
                 services.Remove(dbContextDescriptor);
             }
 
-            // Add in-memory database for testing
+            // Add in-memory database with consistent name for this factory instance
             services.AddDbContext<VelumDbContext>(options =>
             {
-                options.UseInMemoryDatabase($"TestDatabase_{Guid.NewGuid()}");
+                options.UseInMemoryDatabase(_databaseName);
             });
 
             // Remove existing authentication services

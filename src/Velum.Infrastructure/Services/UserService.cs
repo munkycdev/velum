@@ -14,7 +14,7 @@ public class UserService : IUserService
         _context = context;
     }
 
-    public async Task<int> GetOrCreateUserAsync(string externalSubject, CancellationToken cancellationToken = default)
+    public async Task<Guid> GetOrCreateUserAsync(string externalSubject, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(externalSubject))
         {
@@ -33,6 +33,7 @@ public class UserService : IUserService
         // Create new user
         user = new User
         {
+            UserId = Guid.NewGuid(),
             ExternalSubject = externalSubject,
             CreatedAt = DateTime.UtcNow
         };

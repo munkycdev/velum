@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Velum.Domain.Entities;
+using Velum.Infrastructure.Persistence.Configurations;
 
 namespace Velum.Infrastructure.Persistence;
 
@@ -10,6 +11,11 @@ public class VelumDbContext : DbContext
     }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<ConversationSummary> ConversationSummaries => Set<ConversationSummary>();
+    public DbSet<SummaryMessageReference> SummaryMessageReferences => Set<SummaryMessageReference>();
+    public DbSet<SummarizationJob> SummarizationJobs => Set<SummarizationJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,5 +32,12 @@ public class VelumDbContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .IsRequired();
         });
+
+        // Apply configurations from separate files
+        modelBuilder.ApplyConfiguration(new ConversationConfiguration());
+        modelBuilder.ApplyConfiguration(new MessageConfiguration());
+        modelBuilder.ApplyConfiguration(new ConversationSummaryConfiguration());
+        modelBuilder.ApplyConfiguration(new SummaryMessageReferenceConfiguration());
+        modelBuilder.ApplyConfiguration(new SummarizationJobConfiguration());
     }
 }

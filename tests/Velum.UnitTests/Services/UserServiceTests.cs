@@ -31,7 +31,7 @@ public class UserServiceTests : IDisposable
         var userId = await _userService.GetOrCreateUserAsync(externalSubject);
 
         // Assert
-        userId.ShouldBeGreaterThan(0);
+        userId.ShouldNotBe(Guid.Empty);
         var user = await _context.Users.FindAsync(userId);
         user.ShouldNotBeNull();
         user.ExternalSubject.ShouldBe(externalSubject);
@@ -45,6 +45,7 @@ public class UserServiceTests : IDisposable
         const string externalSubject = "auth0|67890";
         var existingUser = new User
         {
+            UserId = Guid.NewGuid(),
             ExternalSubject = externalSubject,
             CreatedAt = DateTime.UtcNow.AddDays(-1)
         };
@@ -86,5 +87,6 @@ public class UserServiceTests : IDisposable
     public void Dispose()
     {
         _context.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

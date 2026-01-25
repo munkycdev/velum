@@ -25,7 +25,7 @@ public class AuthenticationIntegrationTests : IClassFixture<VelumWebApplicationF
         _client.DefaultRequestHeaders.Add("X-Test-Subject", externalSubject);
 
         // Act
-        var response = await _client.GetAsync("/api/user/me");
+        var response = await _client.GetAsync("/api/users/me");
 
         // Assert
         if (!response.IsSuccessStatusCode)
@@ -37,7 +37,7 @@ public class AuthenticationIntegrationTests : IClassFixture<VelumWebApplicationF
         
         var result = await response.Content.ReadFromJsonAsync<UserMeResponse>();
         result.ShouldNotBeNull();
-        result.UserId.ShouldBeGreaterThan(0);
+        result.UserId.ShouldNotBe(Guid.Empty);
 
         // Verify user was created in database
         using var scope = _factory.Services.CreateScope();
@@ -56,11 +56,11 @@ public class AuthenticationIntegrationTests : IClassFixture<VelumWebApplicationF
         _client.DefaultRequestHeaders.Add("X-Test-Subject", externalSubject);
 
         // Act - First request
-        var response1 = await _client.GetAsync("/api/user/me");
+        var response1 = await _client.GetAsync("/api/users/me");
         var result1 = await response1.Content.ReadFromJsonAsync<UserMeResponse>();
 
         // Act - Second request (simulating subsequent login)
-        var response2 = await _client.GetAsync("/api/user/me");
+        var response2 = await _client.GetAsync("/api/users/me");
         var result2 = await response2.Content.ReadFromJsonAsync<UserMeResponse>();
 
         // Assert
@@ -82,7 +82,7 @@ public class AuthenticationIntegrationTests : IClassFixture<VelumWebApplicationF
         // Arrange - No authentication header
 
         // Act
-        var response = await _client.GetAsync("/api/user/me");
+        var response = await _client.GetAsync("/api/users/me");
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -102,10 +102,10 @@ public class AuthenticationIntegrationTests : IClassFixture<VelumWebApplicationF
         client2.DefaultRequestHeaders.Add("X-Test-Subject", subject2);
 
         // Act
-        var response1 = await client1.GetAsync("/api/user/me");
+        var response1 = await client1.GetAsync("/api/users/me");
         var result1 = await response1.Content.ReadFromJsonAsync<UserMeResponse>();
 
-        var response2 = await client2.GetAsync("/api/user/me");
+        var response2 = await client2.GetAsync("/api/users/me");
         var result2 = await response2.Content.ReadFromJsonAsync<UserMeResponse>();
 
         // Assert
@@ -126,5 +126,17 @@ public class AuthenticationIntegrationTests : IClassFixture<VelumWebApplicationF
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    private record UserMeResponse(int UserId);
+    [Fact]
+    public async Task HealthApiEndpoint_DoesNotRequireAuthentication()
+    {
+        // Arrange - No authentication header
+
+        // Act
+        var response = await _client.GetAsync("/api/health");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private record UserMeResponse(Guid UserId);
 }

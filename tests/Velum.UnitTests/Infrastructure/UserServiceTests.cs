@@ -30,7 +30,7 @@ public class UserServiceTests : IDisposable
         var userId = await _userService.GetOrCreateUserAsync(externalSubject);
 
         // Assert
-        userId.ShouldBeGreaterThan(0);
+        userId.ShouldNotBe(Guid.Empty);
         
         var user = await _context.Users.FirstOrDefaultAsync(u => u.ExternalSubject == externalSubject);
         user.ShouldNotBeNull();

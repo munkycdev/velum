@@ -20,7 +20,7 @@ public class UserContextTests
     {
         // Arrange
         var userContext = new UserContext();
-        var expectedUserId = 42;
+        var expectedUserId = Guid.NewGuid();
 
         // Act
         userContext.SetUserId(expectedUserId);
@@ -46,7 +46,7 @@ public class UserContextTests
         var userContext = new UserContext();
 
         // Act
-        userContext.SetUserId(42);
+        userContext.SetUserId(Guid.NewGuid());
 
         // Assert
         userContext.IsResolved.ShouldBeTrue();
@@ -57,26 +57,25 @@ public class UserContextTests
     {
         // Arrange
         var userContext = new UserContext();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
 
         // Act
-        userContext.SetUserId(1);
-        userContext.SetUserId(2);
+        userContext.SetUserId(firstId);
+        userContext.SetUserId(secondId);
 
         // Assert
-        userContext.UserId.ShouldBe(2);
+        userContext.UserId.ShouldBe(secondId);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(-100)]
-    public void SetUserId_WithInvalidValue_ThrowsArgumentException(int invalidUserId)
+    [Fact]
+    public void SetUserId_WithEmptyGuid_ThrowsArgumentException()
     {
         // Arrange
         var userContext = new UserContext();
 
         // Act & Assert
-        Should.Throw<ArgumentException>(() => userContext.SetUserId(invalidUserId));
+        Should.Throw<ArgumentException>(() => userContext.SetUserId(Guid.Empty));
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public class UserContextTests
         var userContext = new UserContext();
 
         // Act
-        userContext.SetUserId(42);
+        userContext.SetUserId(Guid.NewGuid());
 
         // Assert
         userContext.IsAuthenticated.ShouldBeTrue();

@@ -68,10 +68,17 @@ Velum uses layered memory to balance depth, cost, and accuracy.
 ## Derived Understanding Artifacts
 
 ### Conversation Summaries
+Summaries are **evidence-safe** derived artifacts:
 - What was discussed
 - Decisions made
 - Open questions
 - Key claims with evidence references
+
+**Summaries explicitly avoid:**
+- Interpretation or analysis
+- Advice or recommendations
+- Extrapolation beyond what was said
+- Assumptions about intent or meaning
 
 ### Theme Candidates
 - Recurring patterns across conversations
@@ -82,7 +89,7 @@ Velum uses layered memory to balance depth, cost, and accuracy.
 
 ### User Canon
 
-A continuously evolving representation of the user’s professional identity, including:
+A continuously evolving representation of the user's professional identity, including:
 - strengths and differentiators
 - values as demonstrated in practice
 - recurring patterns
@@ -102,11 +109,12 @@ The canon is editable and correctable by the user.
 ## Update Pipeline
 
 ### Event-Driven Processing
-Changes to conversations, artifacts, profile, jobs, or experiences enqueue background work to:
-- summarize new content
-- extract claims and themes
-- update derived understanding
-- refresh retrieval indexes
+Changes to conversations trigger background work to:
+- invalidate stale summaries
+- enqueue summarization jobs
+- extract claims and themes (future)
+- update derived understanding (future)
+- refresh retrieval indexes (future)
 
 ### Incremental Consolidation
 - Only changed content is processed immediately
@@ -254,3 +262,29 @@ Velum commits to:
 
 **AI should help users understand themselves more clearly, not tell them who they are.**
 
+---
+
+## Implementation Status
+
+### Completed (Stage 1)
+
+- Stateless `IAIService` interface with `StubAIService` for development
+- `AIContext` and `AIResponse` records for context assembly and metadata capture
+- Conversation flow: persist user message → assemble context → call AI → persist response
+- `ConversationSummary` with append-only versioning and status tracking (Current/Superseded/Invalidated)
+- Provenance tracking via `SummaryMessageReference` junction table
+- Background job infrastructure with `SummarizationJob` entity and `BackgroundJobService`
+- Domain events (`MessageAppendedEvent`) triggering summary invalidation and job enqueueing
+- Evidence-safe summarization prompts
+- Rate limiting and guardrails for regeneration requests
+- Message selection strategy pattern for future customization
+- Structured logging with event IDs for observability
+
+### Pending Implementation
+
+- Real AI provider (Azure OpenAI integration)
+- Identity Memory (profile context injection)
+- Domain Memory (job/experience context)
+- Episodic Memory (Azure AI Search retrieval)
+- Theme extraction pipeline
+- Canon generation and updates

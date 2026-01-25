@@ -30,7 +30,7 @@ Velum intentionally avoids several common patterns:
 - ❌ No gamification
 - ❌ No forced frameworks or templates
 - ❌ No auto‑generated meaning without provenance
-- ❌ No “AI knows you better than you know yourself” nonsense
+- ❌ No "AI knows you better than you know yourself" nonsense
 
 If something cannot be explained, revised, or traced back to its source, it does not belong here.
 
@@ -40,8 +40,11 @@ If something cannot be explained, revised, or traced back to its source, it does
 
 Velum is organized around a small set of durable ideas:
 
-### Notes
-Free‑form written conversations. Notes are the primary source of truth. Everything else builds on them.
+### Notes (Conversations)
+AI-assisted conversation threads — the primary unit of thinking. Notes are the source of truth. Everything else builds on them. Conversations can have nullable titles (supporting "dump first, shape later"), and messages are immutable once persisted.
+
+### Summaries
+Derived artifacts that describe what was discussed in a conversation. Summaries maintain full provenance (which messages they were derived from), support versioning with append-only history, and are automatically regenerated when conversations change.
 
 ### Profile
 Stable identity context — values, preferences, goals, tone — that anchors reflection over time.
@@ -63,11 +66,55 @@ AI in Velum is deliberately constrained.
 
 When introduced, AI:
 - Responds inside conversations
-- Uses explicit context (notes, profile, evidence)
-- Stores what it used and how it reasoned
+- Uses explicit context (recent messages, summaries, profile)
+- Stores what it used and how it reasoned (model, token counts)
 - Asks when uncertain instead of inventing confidence
 
+**Summaries are evidence-safe**: they describe what was discussed, capture explicit decisions, and list open questions—but they never interpret, advise, or extrapolate beyond what was actually said.
+
 AI assists reflection; it does not replace judgment.
+
+---
+
+## Technical Stack
+
+- **Runtime**: .NET 10, ASP.NET Core
+- **Database**: SQL Server (Azure SQL in production)
+- **Architecture**: Clean architecture monolith (Domain, Application, Infrastructure, Web)
+- **API**: RESTful controllers with OpenAPI/Swagger documentation
+- **Background Jobs**: IHostedService with database-backed job queue
+- **Testing**: xUnit, Shouldly, NSubstitute, EF Core InMemory, Testcontainers, WebApplicationFactory
+
+---
+
+## API Endpoints
+
+### Health & Users
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/health` | Health check |
+| GET | `/api/users/me` | Current authenticated user |
+
+### Conversations
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/conversations` | Create conversation |
+| GET | `/api/conversations` | List recent conversations |
+| GET | `/api/conversations/{id}` | Get conversation |
+| PATCH | `/api/conversations/{id}` | Update title |
+| DELETE | `/api/conversations/{id}` | Delete conversation |
+| GET | `/api/conversations/{id}/messages` | Get messages |
+| POST | `/api/conversations/{id}/messages` | Add message + get AI response |
+
+### Summaries
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/conversations/{id}/summaries/current` | Get current summary |
+| GET | `/api/conversations/{id}/summaries` | Get summary history |
+| GET | `/api/conversations/{id}/summaries/{summaryId}` | Get specific summary |
+| POST | `/api/conversations/{id}/summaries/regenerate` | Trigger regeneration |
+
+Swagger UI available at `/swagger` in development.
 
 ---
 
@@ -98,20 +145,23 @@ If an instruction conflicts with `AGENTS.md`, **AGENTS.md wins**.
 
 ---
 
-## Status
+## Project Status
 
-This project is under active development.
+| Stage | Description | Status |
+|-------|-------------|--------|
+| 1 | Conversation Foundation | ✅ Complete |
+| 2 | Profile Module | Not Started |
+| 3 | Experience Module | Not Started |
+| 4 | Understanding Foundation | Not Started |
+| 5 | AI Provider Integration | Foundation Complete |
+| 6 | Search Module | Not Started |
 
-Early stages focus on:
-- Correct data ownership
-- Calm, understandable UI
-- Foundations that support long‑term trust
+**Test Coverage**: 184 tests (130 unit, 54 integration), all passing.
 
-Features arrive deliberately.
+See `docs/ImplementationPlan.md` for detailed stage descriptions and `docs/TechnicalDesign.md` for technical details.
 
 ---
 
 ## License
 
 License information will be added later.
-

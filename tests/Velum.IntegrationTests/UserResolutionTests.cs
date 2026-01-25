@@ -24,7 +24,7 @@ public class UserResolutionTests : IClassFixture<CustomWebApplicationFactory>
         const string testSubject = "auth0|first-user";
 
         // Act
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/user/me");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
         request.Headers.Add("X-Test-Subject", testSubject);
         var response = await client.SendAsync(request);
 
@@ -33,7 +33,7 @@ public class UserResolutionTests : IClassFixture<CustomWebApplicationFactory>
         
         var result = await response.Content.ReadFromJsonAsync<UserMeResponse>();
         result.ShouldNotBeNull();
-        result.UserId.ShouldBeGreaterThan(0);
+        result.UserId.ShouldNotBe(Guid.Empty);
 
         // Verify user was created in database
         using var scope = _factory.Services.CreateScope();
@@ -52,13 +52,13 @@ public class UserResolutionTests : IClassFixture<CustomWebApplicationFactory>
         const string testSubject = "auth0|repeat-user";
 
         // Act - Make first request
-        var request1 = new HttpRequestMessage(HttpMethod.Get, "/api/user/me");
+        using var request1 = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
         request1.Headers.Add("X-Test-Subject", testSubject);
         var response1 = await client.SendAsync(request1);
         var result1 = await response1.Content.ReadFromJsonAsync<UserMeResponse>();
 
         // Act - Make second request with same subject
-        var request2 = new HttpRequestMessage(HttpMethod.Get, "/api/user/me");
+        using var request2 = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
         request2.Headers.Add("X-Test-Subject", testSubject);
         var response2 = await client.SendAsync(request2);
         var result2 = await response2.Content.ReadFromJsonAsync<UserMeResponse>();
@@ -85,12 +85,12 @@ public class UserResolutionTests : IClassFixture<CustomWebApplicationFactory>
         const string subject2 = "auth0|user-two";
 
         // Act
-        var request1 = new HttpRequestMessage(HttpMethod.Get, "/api/user/me");
+        using var request1 = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
         request1.Headers.Add("X-Test-Subject", subject1);
         var response1 = await client.SendAsync(request1);
         var result1 = await response1.Content.ReadFromJsonAsync<UserMeResponse>();
 
-        var request2 = new HttpRequestMessage(HttpMethod.Get, "/api/user/me");
+        using var request2 = new HttpRequestMessage(HttpMethod.Get, "/api/users/me");
         request2.Headers.Add("X-Test-Subject", subject2);
         var response2 = await client.SendAsync(request2);
         var result2 = await response2.Content.ReadFromJsonAsync<UserMeResponse>();
@@ -111,5 +111,5 @@ public class UserResolutionTests : IClassFixture<CustomWebApplicationFactory>
         user1.UserId.ShouldNotBe(user2.UserId);
     }
 
-    private record UserMeResponse(int UserId);
+    private record UserMeResponse(Guid UserId);
 }
