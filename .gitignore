@@ -64,8 +64,6 @@ __azurite_db*__.json
 
 # EF Migrations
 Migrations
-/docs/features-bugs.md
-/src/Chronicis.CaptureApp/Properties/PublishProfiles/FolderProfile.pubxml
 
 # Log files
 /scripts/logs/*
@@ -73,5 +71,5 @@ Migrations
 # Local AI helper files
 /scripts/codex.ps1
 /CODEX_INSTRUCTIONS.md
-/src/Chronicis.Api/appsettings.Local.json
-/src/Chronicis.Api/appsettings.Development.json
+/src/*/appsettings.Local.json
+/src/*/appsettings.Development.json
