@@ -73,9 +73,23 @@ export function enqueueJob(
 /**
  * Atomically claim the next due pending job. A single UPDATE with a
  * status-guarded subselect: two concurrent claimants cannot get the same job.
+ * With `types`, only jobs of those types are claimed (a runner never claims
+ * work it has no handler for).
  */
-export function claimNextJob(db: EngineDb, nowMs: number = Date.now()): JobRow | undefined {
+export function claimNextJob(
+  db: EngineDb,
+  nowMs: number = Date.now(),
+  types?: string[],
+): JobRow | undefined {
+  if (types !== undefined && types.length === 0) return undefined;
   const now = new Date(nowMs).toISOString();
+  const typeFilter =
+    types === undefined
+      ? sql``
+      : sql` AND type IN (${sql.join(
+          types.map((t) => sql`${t}`),
+          sql`, `,
+        )})`;
   return db
     .update(jobs)
     .set({ status: 'processing', claimedAt: now, updatedAt: now })
@@ -84,7 +98,7 @@ export function claimNextJob(db: EngineDb, nowMs: number = Date.now()): JobRow |
         eq(jobs.status, 'pending'),
         eq(
           jobs.jobId,
-          sql`(SELECT job_id FROM jobs WHERE status = 'pending' AND (next_run_at IS NULL OR next_run_at <= ${now}) ORDER BY created_at, rowid LIMIT 1)`,
+          sql`(SELECT job_id FROM jobs WHERE status = 'pending' AND (next_run_at IS NULL OR next_run_at <= ${now})${typeFilter} ORDER BY created_at, rowid LIMIT 1)`,
         ),
       ),
     )

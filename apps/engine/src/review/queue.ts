@@ -19,7 +19,10 @@ import { nowIso } from '../util.js';
 export type ProposalRow = typeof proposals.$inferSelect;
 
 export class ReviewError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    public readonly code: 'not_found' | 'conflict' = 'conflict',
+  ) {
     super(message);
     this.name = 'ReviewError';
   }
@@ -69,7 +72,7 @@ export function getProposal(instance: Instance, proposalId: string): ProposalRow
     .where(eq(proposals.proposalId, proposalId))
     .get();
   if (row === undefined) {
-    throw new ReviewError(`unknown proposal: ${proposalId}`);
+    throw new ReviewError(`unknown proposal: ${proposalId}`, 'not_found');
   }
   return row;
 }

@@ -52,7 +52,8 @@ export class JobRunner {
     reclaimStaleJobs(this.db, this.options.staleAfterMs, nowMs);
     purgeCompletedJobs(this.db, this.options.completedRetentionMs, nowMs);
 
-    const job = claimNextJob(this.db, nowMs);
+    // Only claim job types this runner can actually handle.
+    const job = claimNextJob(this.db, nowMs, Object.keys(this.handlers));
     if (job === undefined) return false;
 
     const handler = this.handlers[job.type];
