@@ -1,0 +1,7 @@
+{
+  "name": "@velum/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Velum desktop client (Tauri v2). Placeholder until Stage 3 — see docs/ImplementationPlan.md."
+}

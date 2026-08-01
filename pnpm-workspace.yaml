@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  # Native SQLite driver — compiles/downloads its prebuilt binding on install.
+  better-sqlite3: true
+  # esbuild (via tsx/vitest) installs its platform binary on install.
+  esbuild: true
