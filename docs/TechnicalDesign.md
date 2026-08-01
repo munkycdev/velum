@@ -133,6 +133,12 @@ changelog; on change, the wiki re-validates and violations surface as
 migration work in Review (see `SchemaPackBlueprints.md` for the reference
 packs).
 
+The machine-readable portion is `schema/pack.yaml`, validated against the
+meta-schema in `packages/core` (page types with declarative frontmatter
+field specs, sensitivity classes, stable-ID taxonomies); everything else in
+`schema/` is free-form steering prose. Engine-reserved frontmatter keys on
+every page: `type`, `sensitivity`, optional `title`.
+
 ### Wiki Root Layout
 
 One git repository per instance:

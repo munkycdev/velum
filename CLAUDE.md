@@ -24,18 +24,20 @@ instruction conflicts with AGENTS.md, AGENTS.md wins.**
 
 ## Current state
 
-Pre-implementation. Stage 1 (Substrate Foundations) is next. Executing a
-stage means the stage's Scope in `ImplementationPlan.md` is your instruction
-packet — see AGENTS.md scope modes. Stage 1 explicitly authorizes deleting
-the legacy tree (git history preserves it).
+Stage 1 (Substrate Foundations) is complete: pnpm workspace, `@velum/core`
+(citation syntax, schema-pack meta-schema, source kinds), engine data layer
+(Drizzle/SQLite with immutability triggers and an event log), schema pack
+loader, `velum init`/`velum lint`/`velum source register` CLI, mechanical
+lint (8 rules), and the durable job runner. The legacy .NET tree is deleted.
+Stage 2 (Journal and Ingest) is next. Executing a stage means the stage's
+Scope in `ImplementationPlan.md` is your instruction packet — see AGENTS.md
+scope modes.
 
 ## Commands
 
-pnpm workspace (exists after the Stage 1 scaffold):
-
 ```bash
-pnpm build
-pnpm test
+pnpm build   # build before test: engine tests import @velum/core from dist
+pnpm test    # everything; also test:unit / test:integration
 ```
 
 ## Conventions

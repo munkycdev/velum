@@ -14,7 +14,7 @@ chat.
 
 ---
 
-## Stage 1 — Substrate Foundations
+## Stage 1 — Substrate Foundations ✅ (completed 2026-08-01)
 
 ### Goal
 Stand up the greenfield workspace and the non-AI core of the knowledge
@@ -39,10 +39,22 @@ mechanically linted.
 - Event log table and append discipline (mutations recorded from day one)
 
 ### Exit Criteria
-- `velum init` produces a valid instance from a schema pack
+- `velum init` produces a valid instance from a schema pack ✅
 - A hand-written wiki with hand-registered sources passes/fails mechanical
-  lint correctly (each rule has failing-case tests)
-- Job runner survives kill/restart mid-job without loss or double-processing
+  lint correctly (each rule has failing-case tests) ✅
+- Job runner survives kill/restart mid-job without loss or double-processing ✅
+  (verified by a real spawned-worker SIGKILL test)
+
+### Notes from execution
+- The schema pack's machine-readable manifest is `schema/pack.yaml`,
+  validated by the meta-schema in `packages/core/src/schema-pack.ts`
+  (page types with declarative frontmatter field specs, sensitivity
+  classes, stable-ID taxonomies). The rest of `schema/` remains free-form
+  agent steering.
+- Engine-reserved frontmatter keys on every wiki page: `type`,
+  `sensitivity`, optional `title`. Packs declare everything else.
+- Instance layout: `<dir>/velum.json` + `<dir>/velum.db` beside
+  `<dir>/wiki-root/` (the git repo with `schema/`, `sources/`, `wiki/`).
 
 ---
 

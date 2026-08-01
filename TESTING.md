@@ -79,14 +79,21 @@ Windows (WebView2) and macOS (WKWebView):
 
 ## Commands
 
+Run from the repo root (each fans out across the workspace via `pnpm -r`):
+
 ```powershell
+pnpm build             # tsc across the workspace (build before test: engine tests import @velum/core from dist)
 pnpm test              # everything
 pnpm test:unit         # unit only
 pnpm test:integration  # integration only
 ```
 
-(Exact script names are fixed when the workspace is scaffolded in Stage 1;
-this document is updated then.)
+Conventions fixed by the Stage 1 scaffold:
+
+- Unit tests are colocated: `src/**/*.test.ts`
+- Integration tests live in `tests/integration/**/*.test.ts` (engine)
+- The job-runner kill test spawns a real worker process via
+  `node --import tsx tests/helpers/job-worker.ts`
 
 ## Principles
 
