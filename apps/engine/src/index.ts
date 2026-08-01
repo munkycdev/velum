@@ -17,6 +17,21 @@ export {
   type InitInstanceOptions,
 } from './instance/instance.js';
 export {
+  enqueueJob,
+  claimNextJob,
+  completeJob,
+  failJob,
+  reclaimStaleJobs,
+  purgeCompletedJobs,
+  getJob,
+  type JobRow,
+  type EnqueueOptions,
+  type EnqueueResult,
+} from './jobs/queue.js';
+export { JobRunner, type JobHandler, type JobRunnerOptions } from './jobs/runner.js';
+export { lintInstance, formatFindings } from './lint/lint.js';
+export type { LintFinding } from './lint/types.js';
+export {
   registerSource,
   getSourceByRef,
   SourceRegistrationError,
