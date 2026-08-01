@@ -125,6 +125,15 @@ describe('parsePackManifest', () => {
     const bad = mutate((m) => (m.surprise = true));
     expect(() => parsePackManifest(bad)).toThrow(PackValidationError);
   });
+
+  it('accepts optional user-authored markers', () => {
+    const withMarkers = mutate(
+      (m) => (m.userAuthoredMarkers = { start: '<!-- ua -->', end: '<!-- /ua -->' }),
+    );
+    expect(parsePackManifest(withMarkers).userAuthoredMarkers?.start).toBe('<!-- ua -->');
+    const bad = mutate((m) => (m.userAuthoredMarkers = { start: '' }));
+    expect(() => parsePackManifest(bad)).toThrow(PackValidationError);
+  });
 });
 
 describe('compileFrontmatterSchema', () => {

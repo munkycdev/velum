@@ -7,7 +7,14 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 /** The Source Registry. Rows are immutable after capture (triggers enforce it). */
 export const sources = sqliteTable('sources', {
@@ -92,6 +99,33 @@ export const tasks = sqliteTable('tasks', {
   createdAt: text('created_at').notNull(),
   resolvedAt: text('resolved_at'),
 });
+
+/**
+ * Write-gate proposals: an ingest job's proposed page edits, either
+ * auto-applied (high confidence) or queued for user review.
+ */
+export const proposals = sqliteTable(
+  'proposals',
+  {
+    proposalId: text('proposal_id').primaryKey(),
+    sourceId: text('source_id')
+      .notNull()
+      .references(() => sources.sourceId),
+    jobId: text('job_id'),
+    /** pending | approved | rejected | auto_applied | apply_failed */
+    status: text('status').notNull().default('pending'),
+    confidence: real('confidence').notNull(),
+    rationale: text('rationale').notNull(),
+    /** JSON: Array<{ pagePath, content }> — full new page contents. */
+    edits: text('edits').notNull(),
+    /** JSON lint findings when an apply attempt failed mechanical lint. */
+    lintFindings: text('lint_findings'),
+    createdAt: text('created_at').notNull(),
+    decidedAt: text('decided_at'),
+    appliedCommit: text('applied_commit'),
+  },
+  (t) => [index('proposals_status_idx').on(t.status)],
+);
 
 /** The mutation log. Append-only (triggers enforce it). */
 export const events = sqliteTable(

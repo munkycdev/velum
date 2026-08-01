@@ -36,6 +36,9 @@ pageTypes:
 taxonomies:
   - id: domains
     ids: ["9.1", "9.2", "12.3"]
+userAuthoredMarkers:
+  start: "<!-- user-authored -->"
+  end: "<!-- /user-authored -->"
 `;
 
 /** Write the fixture pack into a directory (creating it) and return its path. */

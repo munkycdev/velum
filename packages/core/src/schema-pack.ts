@@ -99,6 +99,17 @@ export const packManifestSchema = z
     }),
     pageTypes: z.array(pageTypeSchema).min(1),
     taxonomies: z.array(taxonomySchema).default([]),
+    /**
+     * Marker pair wrapping user-authored passages on wiki pages. When
+     * declared, automated jobs must preserve marked passages verbatim
+     * (enforced mechanically by the write gate).
+     */
+    userAuthoredMarkers: z
+      .strictObject({
+        start: z.string().min(1),
+        end: z.string().min(1),
+      })
+      .optional(),
   })
   .superRefine((pack, ctx) => {
     const duplicates = (values: string[]): string[] =>
