@@ -1,135 +1,229 @@
 # Velum Implementation Plan
 
-This document defines the implementation roadmap for Velum. For details on what has been built, see `TechnicalDesign.md` and `AIDesign.md`.
+> **Revised 2026-08-01 (greenfield).** This plan supersedes the original
+> staged plan in full. The prior .NET implementation (Stage 1 "Conversation
+> Foundation") is retired along with the rest of the old codebase; its designs
+> (immutable messages, append-only summaries with provenance, durable job
+> queue semantics) are carried forward in `TechnicalDesign.md` and rebuilt in
+> the new stack. Profile and Experience — separate modules in the original
+> plan — are now schema-pack page types, not stages.
+
+**MVP = Stages 1–4**: a fast, native-feeling desktop client (Windows + macOS)
+over a local engine, with journal capture, a maintained wiki, and grounded
+chat.
 
 ---
 
-## Stage 1 — Conversation Foundation
-
-**Status: COMPLETE**
-
-Established the core conversation system with AI integration foundation, including persistent conversations and messages, domain events, background job infrastructure, and summarization with full provenance tracking. See `TechnicalDesign.md` for technical details and `AIDesign.md` for AI behavior specifications.
-
----
-
-## Stage 2 — Profile Module (Identity Memory)
+## Stage 1 — Substrate Foundations
 
 ### Goal
-Capture stable identity information that anchors reflection and future AI behavior. This is not a resume; it is identity context.
+Stand up the greenfield workspace and the non-AI core of the knowledge
+substrate: an instance that can be initialized, populated by hand, and
+mechanically linted.
 
 ### Scope
-- Profile editing UI
-- Structured fields for values, preferences, goals, and tone
-- Freeform notes field for nuance
-
-### Data Model
-- UserProfile (UserId, Summary, Values, Preferences, Goals, Notes, UpdatedAt)
+- Retire the legacy .NET tree; scaffold the pnpm workspace (`apps/engine`,
+  `apps/client`, `packages/core`)
+- `packages/core`: citation syntax parser, schema-pack types, source kinds
+- SQLite + Drizzle: sources, citations, jobs, connector_cursors, tasks tables;
+  migration pipeline
+- Schema pack loader with zod validation
+- Instance init: wiki root (`schema/`, `sources/`, `wiki/`) as a git repo
+- Source registry (register journal/imported sources; immutability enforced)
+- **Mechanical lint**, runnable via CLI: frontmatter validation, wiki-link
+  resolution, citation resolution against the ledger, schema-pack stable-ID
+  resolution, orphan detection, unsourced-claim detection, sensitivity
+  placement rules
+- Job runner with the durable-queue semantics defined in `TechnicalDesign.md`
+  (claiming, retry with backoff, stale reclamation, dedupe)
+- Event log table and append discipline (mutations recorded from day one)
 
 ### Exit Criteria
-- Profile is editable and persisted
-- Profile updates are timestamped
-- Profile data is ready to be injected into AI prompts
-
-### Status: NOT STARTED
+- `velum init` produces a valid instance from a schema pack
+- A hand-written wiki with hand-registered sources passes/fails mechanical
+  lint correctly (each rule has failing-case tests)
+- Job runner survives kill/restart mid-job without loss or double-processing
 
 ---
 
-## Stage 3 — Experience Module (Structured History)
+## Stage 2 — Journal and Ingest
 
 ### Goal
-Allow users to structure their professional or personal history without forcing polish. Experiences give shape to reflection.
+The substrate compounds: sources in, cited wiki pages out, with the write gate
+protecting the wiki.
 
 ### Scope
-- Jobs CRUD
-- Experiences CRUD under a job
-- Optional linking of conversations to experiences
-
-### Data Model
-- Job (UserId, Company, Role, StartDate, EndDate)
-- Experience (JobId, Title, Description, Outcomes)
-- ExperienceConversationLink (ExperienceId, ConversationId)
+- Journal capture (engine API + CLI) and the watched `inbox.md` convention
+  (capture-triggered ingest; no unintegrated-backlog state)
+- File watcher + human-edit protocol: lint on human edits, git commits with
+  human attribution, reconciliation ingest when edits contradict other pages
+- Ingest job on the Claude Agent SDK: schema-pack-guided integration of one
+  source into relevant pages, citations emitted, confidence judged
+- Write gate: auto-apply path (git commit per applied integration) and review
+  queue (engine API: list, inspect diff, approve, reject)
+- Re-ingest flow (a correction or superseding source triggers reconciliation)
+- `velum import <dir>`: register a directory tree as imported sources +
+  bootstrap ingest, per the predecessor import plan in
+  `SchemaPackBlueprints.md` (task extraction over imported trackers re-runs
+  at Stage 8)
+- Provider seam configured (Anthropic direct; Bedrock-capable by config)
 
 ### Exit Criteria
-- Users can model real-world experience
-- Conversations can be contextually attached to experiences
-
-### Status: NOT STARTED
+- A week of real journal entries produces a wiki that passes mechanical lint,
+  with every claim's citation resolving to a real source
+- Low-confidence integrations reliably land in the review queue, and approving
+  or rejecting them behaves correctly
+- Deleting the wiki and replaying ingest over registered sources regenerates
+  equivalent pages (repairability demonstrated)
 
 ---
 
-## Stage 4 — Understanding Foundation (No AI Yet)
+## Stage 3 — Native Client MVP
 
 ### Goal
-Lay the groundwork for derived understanding with explicit provenance. AI will assist later, but the model must exist first.
+A fast, native-feeling Tauri client on Windows and macOS over the local
+engine.
 
 ### Scope
-- Themes
-- Claims
-- Canon facts
-- Evidence links back to conversations and messages
-
-### Principles
-- Nothing is derived without evidence
-- Understanding is revisable
-- Manual creation is allowed before AI automation
+- Tauri v2 shell + React/Vite frontend; engine lifecycle supervision
+- Modules (per `NavigationAndModules.md`): Journal capture, Wiki browser with
+  citation drill-down, Review queue, Settings/diagnostics
+- Native-feel requirements from `TechnicalDesign.md` (menu bar, shortcut
+  mapping, titlebar strategy, materials, system theme, custom-styled
+  controls) implemented as specified, not approximated
+- SSE-driven live updates (job progress, review-queue changes)
+- Per-OS installers with engine + service registration
 
 ### Exit Criteria
-- Users can create themes and attach conversations as evidence
-- The data model enforces provenance
-
-### Status: NOT STARTED
+- Cold launch to interactive under one second on both OSes
+- The per-platform QA checklist (scrolling, context menus, drag-drop, IME,
+  accessibility tree) passes on both webviews
+- A non-developer could install and use journal → review → wiki end to end
 
 ---
 
-## Stage 5 — AI Provider Integration
+## Stage 4 — Conversations
 
 ### Goal
-Connect to real AI services for conversation responses and summarization.
+Grounded chat in the client; conversations join the substrate as sources.
 
 ### Scope
-- Azure OpenAI integration
-- Model selection and configuration
-- Production prompt templates
-- Token counting and limits
+- Conversation/message model (immutable messages, sequence-ordered)
+- Chat UI with wiki-grounded context assembly per `AIDesign.md`
+- Evidence-safe summaries: append-only, versioned, message-level provenance;
+  debounced regeneration via the job queue with rate guardrails
+- Quiet-conversation threshold promotes conversations to sources → ingest
 
 ### Exit Criteria
-- Real AI responses in conversations
-- Summarization uses production models
-- Cost tracking infrastructure in place
-
-### Status: FOUNDATION COMPLETE (stub implementation exists)
+- Partner responses cite wiki pages when making claims about the user's
+  history, and decline when evidence is insufficient
+- Conversations flow into the wiki via the normal ingest path with citations
+  back to specific messages
 
 ---
 
-## Stage 6 — Search Module
+## Stage 5 — MCP Server
 
 ### Goal
-Enable fast retrieval across conversations and experiences. Search is supportive, not core.
+Claude Desktop, Claude Code, and Kiro become chat surfaces over the substrate.
 
 ### Scope
-- Full-text search over conversations and experiences
-- Result snippets with context
-- Azure AI Search integration
+- MCP stdio proxy binary → engine; official TS SDK
+- Tools: `query_wiki`, `read_page`, `capture_journal`, `remember`,
+  `get_brief` (stub until Stage 8), `list_tasks`/`complete_task` (stub until
+  Stage 8)
+- Client setup docs for Claude Desktop, Claude Code, Kiro
+- `remember` write-back path exercised end to end from an external client
 
 ### Exit Criteria
-- Search returns relevant, scoped results quickly
-
-### Status: NOT STARTED
+- A conversation in Claude Desktop can query the wiki, capture a journal
+  entry, and `remember` an insight that lands in the review queue/wiki
 
 ---
 
-## Future Stage — Cloud Transition
+## Stage 6 — Maintenance (AI Lint)
 
 ### Goal
-Move from local-first to production infrastructure with minimal disruption.
+The wiki stays healthy without the user doing wiki-gardening.
 
 ### Scope
-- Azure SQL
-- Production auth provider (Auth0)
-- Infrastructure scripts and pipelines
+- Scheduled AI lint job: contradictions, staleness, missing cross-references,
+  vocabulary drift — findings routed through the write gate
+- Scheduled mechanical lint with client-visible health report
+- Lint findings surface in the review queue alongside ingest proposals
 
 ### Exit Criteria
-- Environment switch is configuration-driven
-- No core code rewrites required
+- Seeded contradictions and stale claims are detected and resolved through
+  the gate; wiki health is visible in the client
 
-### Status: NOT STARTED
+---
+
+## Stage 7 — Source Connectors
+
+### Goal
+The outside world flows in: mail, calendar, and (work) Teams-adjacent
+surfacing.
+
+### Scope
+- `SourceConnector` seam + `connector_sweep` job + cursor persistence
+- `google-mail-calendar` (personal instance): Gmail `history.list`, Calendar
+  sync tokens; OAuth with tokens in the OS credential store
+- `graph-mail-calendar` (work instance): Graph delta queries
+- `copilot-sweep` (work instance): Retrieval API floor; Chat API sweep where
+  available; digest-with-receipts source capture
+- Engine-side triage with deliberately conservative promotion
+- The admin-consent one-pager for work IT (read-only, delegated, local)
+
+### Exit Criteria
+- Nightly sweeps register sources with correct cursors, dedupe, and
+  immutability; triage promotes a small, sensible fraction
+- The degradation ladder works: each rung (full Copilot / Graph-only /
+  manual paste) feeds the same pipeline
+
+---
+
+## Stage 8 — The Work View: Plans, Tasks, and Cadence
+
+### Goal
+The operational layer: Velum helps manage the day, in the sense-making
+register defined in `AIDesign.md`, through the full Work view.
+
+### Scope
+- Task extraction during ingest into the action-state model (active,
+  delegated, expectation, watch, intent, recurring) with mandatory
+  next-action dates; decay lint live and feeding the brief
+- Plan composition: computed candidate set (queries, never generation) +
+  block-structured daily/weekly plan documents (typed blocks from the schema
+  pack: task sections, focus, guidance, meetings with 1:1 agenda queues,
+  criteria, carried-forward)
+- Weekly freeze flow: user approval → immutable snapshot source → criteria
+  scoring through the week
+- Work view UI: focus rail smart views, thread panel (strategy → task → plan
+  chains with receipts and computed urgency), deterministic quick actions on
+  the event log, capture nudges
+- Guided cadence sessions (morning / evening / weekly) per
+  `NavigationAndModules.md`
+- OS notifications (brief ready, review pending, cadence reminders)
+- `get_brief` and task MCP tools go live
+
+### Exit Criteria
+- The morning plan's candidate set provably contains every task with a due
+  next-action, every decay finding, and every meeting — enumeration is
+  demonstrably query-backed (test: a task with a due date planted anywhere in
+  the substrate cannot fail to appear)
+- Completing/deferring from client and from Obsidian markdown produce
+  identical event-log entries and identical plan-file state
+- The brief is accurate, cited, fast — and useful enough that the user
+  actually reads it
+
+---
+
+## Future Stages (deliberately unscheduled)
+
+- **Remote MCP + hosted access** — streamable HTTP + OAuth for claude.ai and
+  Claude Enterprise; requires the conscious decision to host the wiki (or a
+  filtered subset for Enterprise governance)
+- **Web interface** — a hosted or LAN view over the substrate
+- **Mobile capture** — journal/`remember` from a phone
+- **Hybrid search** — BM25 + embeddings when wiki scale demands it
+- **Auto-update** — Tauri updater pipeline
