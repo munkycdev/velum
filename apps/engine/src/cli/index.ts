@@ -9,6 +9,7 @@ import { isSourceKind } from '@velum/core';
 import { Command } from 'commander';
 
 import { initInstance, openInstance } from '../instance/instance.js';
+import { captureJournal } from '../journal/capture.js';
 import { formatFindings, lintInstance } from '../lint/lint.js';
 import { registerSource } from '../sources/registry.js';
 
@@ -47,6 +48,31 @@ program
       console.error(formatFindings(findings));
       console.error(`${findings.length} lint finding(s)`);
       process.exitCode = 1;
+    } finally {
+      instance.close();
+    }
+  });
+
+program
+  .command('journal')
+  .description('capture a journal entry (registers the source and enqueues ingest)')
+  .argument('<dir>', 'instance directory')
+  .option('--file <path>', 'file containing the entry')
+  .option('--text <text>', 'entry text')
+  .option('--date <date>', 'entry date (YYYY-MM-DD, default today)')
+  .action(async (dir: string, options: { file?: string; text?: string; date?: string }) => {
+    const content =
+      options.text ?? (options.file !== undefined ? readFileSync(options.file, 'utf8') : undefined);
+    if (content === undefined) {
+      throw new Error('provide --text or --file');
+    }
+    const instance = openInstance(dir);
+    try {
+      const captured = await captureJournal(instance, {
+        content,
+        ...(options.date !== undefined ? { date: options.date } : {}),
+      });
+      console.log(`captured ${captured.sourceRef} (ingest job ${captured.jobId})`);
     } finally {
       instance.close();
     }
