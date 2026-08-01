@@ -20,6 +20,7 @@
     "commander": "^15.0.0",
     "drizzle-orm": "^0.45.2",
     "gray-matter": "^4.0.3",
+    "remark-frontmatter": "^5.0.0",
     "remark-parse": "^11.0.0",
     "simple-git": "^3.36.0",
     "unified": "^11.0.5",

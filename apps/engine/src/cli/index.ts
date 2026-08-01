@@ -9,6 +9,7 @@ import { isSourceKind } from '@velum/core';
 import { Command } from 'commander';
 
 import { initInstance, openInstance } from '../instance/instance.js';
+import { formatFindings, lintInstance } from '../lint/lint.js';
 import { registerSource } from '../sources/registry.js';
 
 const program = new Command();
@@ -26,6 +27,26 @@ program
       console.log(
         `initialized instance at ${instance.dir} (pack ${instance.pack.name}@${instance.pack.version})`,
       );
+    } finally {
+      instance.close();
+    }
+  });
+
+program
+  .command('lint')
+  .description('run mechanical lint over the wiki')
+  .argument('<dir>', 'instance directory')
+  .action((dir: string) => {
+    const instance = openInstance(dir);
+    try {
+      const findings = lintInstance(instance);
+      if (findings.length === 0) {
+        console.log('lint clean');
+        return;
+      }
+      console.error(formatFindings(findings));
+      console.error(`${findings.length} lint finding(s)`);
+      process.exitCode = 1;
     } finally {
       instance.close();
     }
