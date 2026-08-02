@@ -65,6 +65,38 @@ export function createPlanner(
   });
 }
 
+export const CHAT_BACKENDS = ['api', 'claude-code'] as const;
+export type ChatBackend = (typeof CHAT_BACKENDS)[number];
+
+/**
+ * Which backend answers chat and writes summaries.
+ *
+ * `VELUM_CHAT_BACKEND` decides explicitly. Otherwise: an API key means the
+ * Anthropic SDK directly; failing that, an installed Claude Code, which
+ * carries its own credentials. Undefined means chat cannot run and should
+ * say so rather than failing at the first message.
+ */
+export function chooseChatBackend(
+  env: NodeJS.ProcessEnv = process.env,
+): ChatBackend | undefined {
+  if (env['VELUM_AI_DISABLED'] !== undefined) return undefined;
+
+  const configured = env['VELUM_CHAT_BACKEND'];
+  if (configured !== undefined && configured.length > 0) {
+    if (!(CHAT_BACKENDS as readonly string[]).includes(configured)) {
+      throw new ProviderConfigError(
+        `unknown chat backend ${JSON.stringify(configured)}: expected ${CHAT_BACKENDS.join(' or ')}`,
+      );
+    }
+    return configured as ChatBackend;
+  }
+
+  if (env['ANTHROPIC_API_KEY'] !== undefined && env['ANTHROPIC_API_KEY'].length > 0) {
+    return 'api';
+  }
+  return findClaudeCode(env) === undefined ? undefined : 'claude-code';
+}
+
 export interface AiRuntimeStatus {
   provider: ProviderId | null;
   model: string | null;

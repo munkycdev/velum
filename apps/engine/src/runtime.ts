@@ -5,7 +5,9 @@
  */
 
 import { AnthropicCompletionProvider } from './chat/anthropic-provider.js';
+import { ClaudeCodeCompletionProvider } from './chat/claude-code-provider.js';
 import type { CompletionProvider } from './chat/completion.js';
+import { chooseChatBackend } from './ingest/provider.js';
 import { promoteQuietConversations } from './chat/promote.js';
 import { summarizeJobHandler } from './chat/summarize.js';
 import { ingestJobHandler, reconcileJobHandler } from './ingest/ingest.js';
@@ -36,15 +38,29 @@ export interface EngineRuntime {
   stop(): Promise<void>;
 }
 
+/** Build the configured chat backend, or nothing when none is available. */
+export function createChatProvider(
+  env: NodeJS.ProcessEnv = process.env,
+): CompletionProvider | undefined {
+  const model = env['VELUM_AI_MODEL'];
+  switch (chooseChatBackend(env)) {
+    case 'api':
+      return new AnthropicCompletionProvider(model === undefined ? {} : { model });
+    case 'claude-code':
+      return new ClaudeCodeCompletionProvider(model === undefined ? {} : { model });
+    default:
+      return undefined;
+  }
+}
+
 export async function startEngine(
   instance: Instance,
   options: EngineRuntimeOptions = {},
 ): Promise<EngineRuntime> {
   // Chat and summaries are direct completions; ingest is agentic. Both sit
-  // behind the same provider configuration.
-  const chatProvider =
-    options.chatProvider ??
-    (options.planner === undefined ? undefined : new AnthropicCompletionProvider());
+  // behind the same provider configuration, and chat has two backends: an
+  // API key, or the user's installed Claude Code.
+  const chatProvider = options.chatProvider ?? createChatProvider();
 
   const server = await startServer(instance, {
     ...(options.port !== undefined ? { port: options.port } : {}),

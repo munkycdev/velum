@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   ProviderConfigError,
   aiRuntimeStatus,
+  chooseChatBackend,
   createPlanner,
   readProviderConfig,
 } from './provider.js';
@@ -39,6 +40,40 @@ describe('provider seam', () => {
     delete process.env['CLAUDE_CODE_USE_BEDROCK'];
     createPlanner({ provider: 'bedrock' }, {});
     expect(process.env['CLAUDE_CODE_USE_BEDROCK']).toBe('1');
+  });
+});
+
+describe('chat backend selection', () => {
+  it('prefers an API key when one is set', () => {
+    expect(chooseChatBackend({ ANTHROPIC_API_KEY: 'sk-test', PATH: '' })).toBe('api');
+  });
+
+  it('falls back to an installed Claude Code, which carries its own credentials', () => {
+    expect(chooseChatBackend({ VELUM_CLAUDE_PATH: '/opt/claude', PATH: '' })).toBe(
+      'claude-code',
+    );
+  });
+
+  it('is undefined when neither is available, so chat can say so up front', () => {
+    expect(chooseChatBackend({ PATH: '', USERPROFILE: '', HOME: '' })).toBeUndefined();
+  });
+
+  it('respects an explicit choice', () => {
+    expect(
+      chooseChatBackend({ VELUM_CHAT_BACKEND: 'claude-code', ANTHROPIC_API_KEY: 'sk-test' }),
+    ).toBe('claude-code');
+  });
+
+  it('fails loudly on an unknown backend', () => {
+    expect(() => chooseChatBackend({ VELUM_CHAT_BACKEND: 'ollama' })).toThrow(
+      ProviderConfigError,
+    );
+  });
+
+  it('honors the AI-disabled switch', () => {
+    expect(
+      chooseChatBackend({ VELUM_AI_DISABLED: '1', ANTHROPIC_API_KEY: 'sk-test' }),
+    ).toBeUndefined();
   });
 });
 
