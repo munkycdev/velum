@@ -107,6 +107,90 @@ export const tasks = sqliteTable('tasks', {
 });
 
 /**
+ * Conversations — the primary unit of thinking. Chat threads live in SQLite
+ * because they are transactional, append-only, and message-addressable; a
+ * quiet conversation is promoted to an immutable source and ingested.
+ */
+export const conversations = sqliteTable('conversations', {
+  conversationId: text('conversation_id').primaryKey(),
+  /** Nullable by design: a thought does not need a title to start. */
+  title: text('title'),
+  createdAt: text('created_at').notNull(),
+  /** Last message time; the quiet-conversation threshold reads this. */
+  lastMessageAt: text('last_message_at').notNull(),
+  /** Set once the conversation has been registered as a source. */
+  promotedSourceId: text('promoted_source_id').references(() => sources.sourceId),
+  promotedAt: text('promoted_at'),
+});
+
+/** Messages are immutable once persisted and ordered by explicit sequence. */
+export const messages = sqliteTable(
+  'messages',
+  {
+    messageId: text('message_id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.conversationId),
+    /** 1-based, contiguous within a conversation; the citation fragment. */
+    sequence: integer('sequence').notNull(),
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    /** Model identity and token counts, captured on every AI response. */
+    model: text('model'),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    /** JSON: the wiki pages this response was grounded in. */
+    groundedIn: text('grounded_in'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('messages_sequence_idx').on(t.conversationId, t.sequence)],
+);
+
+/**
+ * Conversation summaries: append-only and versioned, one Current per
+ * conversation. A summary describes what was discussed — it never interprets
+ * or extrapolates (AIDesign.md evidence-safety doctrine) — and records
+ * exactly which messages it was derived from.
+ */
+export const summaries = sqliteTable(
+  'summaries',
+  {
+    summaryId: text('summary_id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.conversationId),
+    version: integer('version').notNull(),
+    content: text('content').notNull(),
+    /** Exactly one Current per conversation; superseded rows stay. */
+    isCurrent: integer('is_current', { mode: 'boolean' }).notNull().default(true),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('summaries_version_idx').on(t.conversationId, t.version),
+    uniqueIndex('summaries_current_idx')
+      .on(t.conversationId)
+      .where(sql`is_current = 1`),
+  ],
+);
+
+/** Per-summary message references — the provenance pattern the ledger generalizes. */
+export const summaryMessages = sqliteTable(
+  'summary_messages',
+  {
+    summaryId: text('summary_id')
+      .notNull()
+      .references(() => summaries.summaryId),
+    messageId: text('message_id')
+      .notNull()
+      .references(() => messages.messageId),
+  },
+  (t) => [uniqueIndex('summary_messages_idx').on(t.summaryId, t.messageId)],
+);
+
+/**
  * Write-gate proposals: an ingest job's proposed page edits, either
  * auto-applied (high confidence) or queued for user review.
  */

@@ -36,6 +36,20 @@
       "when": 1785634092476,
       "tag": "0004_source_sensitivity",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1785642007935,
+      "tag": "0005_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1785642009319,
+      "tag": "0006_message_immutability",
+      "breakpoints": true
     }
   ]
 }
