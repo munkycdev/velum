@@ -3,15 +3,27 @@
 //! way. All state and all logic live in the engine.
 
 mod engine;
+// The menu bar is macOS's convention; on Windows the accelerators live in the
+// frontend and a menu bar would be foreign to an app of this shape. Gating the
+// module keeps the Windows build free of dead code rather than silencing it.
+#[cfg(target_os = "macos")]
 mod menu;
+
+use std::sync::Mutex;
 
 use engine::EngineConnection;
 use tauri::{Manager, WebviewWindow};
 
-/// The frontend asks for its connection once, at startup.
+/// The engine check runs at launch (TechnicalDesign.md: "The client checks
+/// engine health at launch and starts or repairs it if needed"), and its
+/// outcome is held here for the frontend to collect. Doing it at launch
+/// rather than on first request means a failure is visible immediately, and
+/// the engine is warming while the webview is still loading.
+struct EngineState(Mutex<Result<EngineConnection, String>>);
+
 #[tauri::command]
-fn engine_connection() -> Result<EngineConnection, String> {
-    engine::ensure_running().map_err(|error| error.to_string())
+fn engine_connection(state: tauri::State<'_, EngineState>) -> Result<EngineConnection, String> {
+    state.0.lock().expect("engine state not poisoned").clone()
 }
 
 /// Materials, used sparingly and consistent with the paper-like identity:
@@ -43,22 +55,24 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![engine_connection])
         .setup(|app| {
-            let handle = app.handle();
-
-            // The menu bar is macOS's; on Windows the accelerators live in the
-            // frontend and a menu bar would be foreign to an app of this shape.
-            #[cfg(target_os = "macos")]
-            {
-                app.set_menu(menu::build(handle)?)?;
+            let connection = engine::ensure_running().map_err(|error| error.to_string());
+            match &connection {
+                Ok(found) => eprintln!("[velum] engine ready at {}", found.base_url),
+                Err(message) => eprintln!("[velum] engine unavailable: {message}"),
             }
+            app.manage(EngineState(Mutex::new(connection)));
+
+            #[cfg(target_os = "macos")]
+            app.set_menu(menu::build(app.handle())?)?;
 
             if let Some(window) = app.get_webview_window("main") {
                 apply_material(&window);
             }
             Ok(())
         })
-        .on_menu_event(|app, event| {
-            menu::handle(app, event.id().as_ref());
+        .on_menu_event(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            menu::handle(_app, _event.id().as_ref());
         })
         .run(tauri::generate_context!())
         .expect("error while running Velum");
