@@ -4,7 +4,10 @@
  * unintegrated-backlog state (TechnicalDesign.md design invariant).
  */
 
-import { like } from 'drizzle-orm';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { desc, eq, like } from 'drizzle-orm';
 
 import { sources } from '../db/schema.js';
 import type { Instance } from '../instance/instance.js';
@@ -48,6 +51,33 @@ function nextJournalRef(instance: Instance, date: string): string {
     const candidate = `${base}-${n}`;
     if (!existing.has(candidate)) return candidate;
   }
+}
+
+export interface JournalEntry {
+  sourceId: string;
+  sourceRef: string;
+  capturedAt: string;
+  content: string;
+}
+
+/** Recent journal entries, newest first — the Journal module's history. */
+export function listJournalEntries(instance: Instance, limit = 30): JournalEntry[] {
+  return instance.db.db
+    .select()
+    .from(sources)
+    .where(eq(sources.kind, 'journal'))
+    .orderBy(desc(sources.capturedAt))
+    .limit(limit)
+    .all()
+    .map((row) => {
+      const path = join(instance.wikiRoot, row.contentLocation);
+      return {
+        sourceId: row.sourceId,
+        sourceRef: row.sourceRef,
+        capturedAt: row.capturedAt,
+        content: existsSync(path) ? readFileSync(path, 'utf8') : '',
+      };
+    });
 }
 
 export async function captureJournal(

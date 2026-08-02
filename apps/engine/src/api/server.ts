@@ -1,15 +1,23 @@
 /**
  * The localhost engine API (Hono, 127.0.0.1 only, bearer-token guarded).
- * Stage 2 surface: journal capture, the review queue, and job status.
+ *
+ * Stage 2 surface: journal capture, the review queue, job status.
+ * Stage 3 surface: wiki browsing with citation drill-down, diagnostics, and
+ * an SSE event stream for live updates.
  */
 
 import { serve, type ServerType } from '@hono/node-server';
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
+import { streamSSE } from 'hono/streaming';
 
 import { jobs } from '../db/schema.js';
 import type { Instance } from '../instance/instance.js';
-import { captureJournal, JournalCaptureError } from '../journal/capture.js';
+import {
+  captureJournal,
+  JournalCaptureError,
+  listJournalEntries,
+} from '../journal/capture.js';
 import {
   approveProposal,
   inspectProposal,
@@ -17,7 +25,19 @@ import {
   rejectProposal,
   ReviewError,
 } from '../review/queue.js';
+import {
+  listWikiPages,
+  readPageHistory,
+  readSource,
+  readWikiPage,
+  WikiBrowseError,
+} from '../wiki/browse.js';
+import { collectDiagnostics } from './diagnostics.js';
+import { eventsSince, latestEventSeq } from './event-stream.js';
 import { loadOrCreateAuthToken } from './auth.js';
+
+/** How often the SSE stream polls the event log for new rows. */
+const SSE_POLL_MS = 400;
 
 export function createApi(instance: Instance, authToken: string): Hono {
   const app = new Hono();
@@ -29,12 +49,16 @@ export function createApi(instance: Instance, authToken: string): Hono {
 
   app.use('*', async (c, next) => {
     if (c.req.path === '/health') return next();
-    const header = c.req.header('authorization');
-    if (header !== `Bearer ${authToken}`) {
+    // EventSource cannot set headers, so the stream also accepts ?token=.
+    const supplied =
+      c.req.header('authorization')?.replace(/^Bearer /, '') ?? c.req.query('token');
+    if (supplied !== authToken) {
       return c.json({ error: 'unauthorized' }, 401);
     }
     return next();
   });
+
+  // ---------------------------------------------------------------- journal
 
   app.post('/journal', async (c) => {
     let body: { content?: string; date?: string };
@@ -60,11 +84,60 @@ export function createApi(instance: Instance, authToken: string): Hono {
     }
   });
 
+  app.get('/journal', (c) => {
+    const limit = Number(c.req.query('limit') ?? '30');
+    if (!Number.isFinite(limit) || limit < 1 || limit > 500) {
+      return c.json({ error: 'limit must be between 1 and 500' }, 400);
+    }
+    return c.json({ entries: listJournalEntries(instance, limit) });
+  });
+
+  // ------------------------------------------------------------------ wiki
+
+  app.get('/wiki/pages', (c) => c.json({ pages: listWikiPages(instance) }));
+
+  const wikiError = (c: Context, error: unknown) => {
+    if (error instanceof WikiBrowseError) {
+      return c.json({ error: error.message }, error.code === 'invalid' ? 400 : 404);
+    }
+    throw error;
+  };
+
+  app.get('/wiki/page', (c) => {
+    const path = c.req.query('path');
+    if (path === undefined) return c.json({ error: '"path" query is required' }, 400);
+    try {
+      return c.json(readWikiPage(instance, path));
+    } catch (error) {
+      return wikiError(c, error);
+    }
+  });
+
+  app.get('/wiki/history', async (c) => {
+    const path = c.req.query('path');
+    if (path === undefined) return c.json({ error: '"path" query is required' }, 400);
+    try {
+      return c.json({ revisions: await readPageHistory(instance, path) });
+    } catch (error) {
+      return wikiError(c, error);
+    }
+  });
+
+  app.get('/sources/:ref{.+}', (c) => {
+    try {
+      return c.json(readSource(instance, c.req.param('ref') ?? ''));
+    } catch (error) {
+      return wikiError(c, error);
+    }
+  });
+
+  // ---------------------------------------------------------------- review
+
   app.get('/review', (c) => c.json({ proposals: listPendingProposals(instance) }));
 
   app.get('/review/:id', (c) => {
     try {
-      return c.json(inspectProposal(instance, c.req.param('id')));
+      return c.json(inspectProposal(instance, c.req.param('id') ?? ''));
     } catch (error) {
       if (error instanceof ReviewError && error.code === 'not_found') {
         return c.json({ error: error.message }, 404);
@@ -91,14 +164,53 @@ export function createApi(instance: Instance, authToken: string): Hono {
   app.post('/review/:id/approve', decide('approve'));
   app.post('/review/:id/reject', decide('reject'));
 
+  // ------------------------------------------------------- jobs and status
+
   app.get('/jobs/:id', (c) => {
     const row = instance.db.db
       .select()
       .from(jobs)
-      .where(eq(jobs.jobId, c.req.param('id')))
+      .where(eq(jobs.jobId, c.req.param('id') ?? ''))
       .get();
     if (row === undefined) return c.json({ error: 'unknown job' }, 404);
     return c.json({ ...row, payload: JSON.parse(row.payload) as unknown });
+  });
+
+  app.get('/diagnostics', (c) => c.json(collectDiagnostics(instance)));
+
+  // --------------------------------------------------------- live updates
+
+  app.get('/events', (c) => {
+    const after = Number(c.req.query('after') ?? '0');
+    if (!Number.isFinite(after) || after < 0) {
+      return c.json({ error: '"after" must be a non-negative number' }, 400);
+    }
+    return c.json({ events: eventsSince(instance.db.db, after) });
+  });
+
+  app.get('/events/stream', (c) => {
+    const requested = c.req.query('after');
+    // No cursor means "from now": replaying an entire history on connect is
+    // never what a freshly-opened window wants.
+    let cursor =
+      requested === undefined ? latestEventSeq(instance.db.db) : Number(requested);
+    if (!Number.isFinite(cursor) || cursor < 0) {
+      return c.json({ error: '"after" must be a non-negative number' }, 400);
+    }
+    return streamSSE(c, async (stream) => {
+      await stream.writeSSE({ event: 'ready', data: JSON.stringify({ cursor }) });
+      while (!stream.closed && !stream.aborted) {
+        for (const event of eventsSince(instance.db.db, cursor)) {
+          cursor = event.seq;
+          await stream.writeSSE({
+            id: String(event.seq),
+            event: event.kind,
+            data: JSON.stringify(event),
+          });
+        }
+        await stream.sleep(SSE_POLL_MS);
+      }
+    });
   });
 
   return app;
