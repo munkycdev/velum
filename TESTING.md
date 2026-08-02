@@ -59,7 +59,9 @@ Ingest and AI lint involve model judgment, so they are tested at two levels:
 - **Contract tests** (deterministic, CI): with a faked model, verify the
   harness — schema pack loaded, scope restricted to the wiki root, proposals
   routed by confidence, citations registered, git committed, mechanical lint
-  invoked on output
+  invoked on output. The seam that gets faked is `IngestPlanner`
+  (`apps/engine/src/ingest/planner.ts`); see
+  `tests/integration/ingest.test.ts` and `tests/helpers/fake-planner.ts`
 - **Evaluation runs** (manual/periodic, not CI-gating): real-model runs over
   fixture sources with a scored checklist (citations resolve, no unsourced
   claims, user-authored passages untouched). Regressions here inform prompt

@@ -7,7 +7,7 @@
  * confident the model that proposed it was. The floor is code.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { appendEvent } from '../db/events.js';
@@ -95,9 +95,23 @@ function newFindings(before: LintFinding[], after: LintFinding[]): LintFinding[]
   return after.filter((f) => !seen.has(`${f.rule}|${f.path ?? ''}|${f.message}`));
 }
 
-async function revertWorkingTree(instance: Instance): Promise<void> {
-  await instance.git.raw(['checkout', '--', '.']);
-  await instance.git.clean('f', ['-d']);
+/**
+ * Undo exactly the pages this attempt wrote — never a blanket working-tree
+ * reset, which would also discard a human's concurrent out-of-band edit that
+ * the watcher has not committed yet.
+ */
+async function revertPages(instance: Instance, edits: PageEdit[]): Promise<void> {
+  for (const edit of edits) {
+    const tracked = await instance.git
+      .raw(['ls-files', '--error-unmatch', edit.pagePath])
+      .then(() => true)
+      .catch(() => false);
+    if (tracked) {
+      await instance.git.raw(['checkout', 'HEAD', '--', edit.pagePath]);
+    } else {
+      rmSync(join(instance.wikiRoot, edit.pagePath), { force: true });
+    }
+  }
 }
 
 /**
@@ -126,7 +140,7 @@ export async function applyEdits(
 
     const introduced = newFindings(before, lintInstance(instance));
     if (introduced.length > 0) {
-      await revertWorkingTree(instance);
+      await revertPages(instance, edits);
       return {
         applied: false,
         findings: introduced,

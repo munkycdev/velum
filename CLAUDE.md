@@ -24,12 +24,22 @@ instruction conflicts with AGENTS.md, AGENTS.md wins.**
 
 ## Current state
 
-Stage 1 (Substrate Foundations) is complete: pnpm workspace, `@velum/core`
-(citation syntax, schema-pack meta-schema, source kinds), engine data layer
-(Drizzle/SQLite with immutability triggers and an event log), schema pack
-loader, `velum init`/`velum lint`/`velum source register` CLI, mechanical
-lint (8 rules), and the durable job runner. The legacy .NET tree is deleted.
-Stage 2 (Journal and Ingest) is next. Executing a stage means the stage's
+Stages 1–2 are complete.
+
+- **Stage 1 (Substrate Foundations):** pnpm workspace, `@velum/core`
+  (citation syntax, schema-pack meta-schema, source kinds), engine data layer
+  (Drizzle/SQLite with immutability triggers and an event log), schema pack
+  loader, mechanical lint (8 rules), and the durable job runner. The legacy
+  .NET tree is deleted.
+- **Stage 2 (Journal and Ingest):** write gate + proposals, ingest on a
+  fakeable planner seam (real planner on the Claude Agent SDK), review queue,
+  journal capture with capture-triggered ingest, reconciliation, replay,
+  `inbox.md` and human-edit watchers, `velum import`, and the localhost Hono
+  API.
+
+CLI: `velum init | serve | lint | journal | import | source register`.
+
+Stage 3 (Native Client MVP) is next. Executing a stage means the stage's
 Scope in `ImplementationPlan.md` is your instruction packet — see AGENTS.md
 scope modes.
 

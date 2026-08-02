@@ -148,7 +148,12 @@ One git repository per instance:
   schema/      — the schema pack
   sources/     — journal, connector, and imported source content
   wiki/        — derived pages (layout defined by the schema pack)
+  inbox.md     — the watched capture file (drained into journal sources)
 ```
+
+The SQLite database, the instance config, and the per-install API auth token
+live *beside* the wiki root, not inside it — they are engine state, not
+versioned knowledge.
 
 ### Storage Split
 
@@ -323,6 +328,13 @@ timestamps`. Semantics: claim-by-status-check (no double processing), retry
 with backoff to a max, stale-job reclamation on a threshold, dedupe via a
 unique partial index per (type, dedupe key) where pending, completed-job
 retention window.
+
+**proposals** — the write gate's queue: one row per proposed integration,
+carrying the source it derives from (null for reconciliations), the proposed
+page edits, the model's confidence, its rationale, and the decision lifecycle
+(`pending | approved | rejected | auto_applied | apply_failed`) with the
+resulting commit or the lint findings that blocked it. This is what the review
+queue reads.
 
 **connector_cursors** — per-connector sync state (delta tokens, last window).
 

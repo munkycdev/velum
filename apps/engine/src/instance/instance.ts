@@ -62,20 +62,35 @@ export interface Instance {
    * ignores events while it is non-zero (they are not human edits).
    */
   engineWrites: { depth: number };
+  /** Serializes wiki-mutating work; see withEngineWrite. */
+  repoLock: { chain: Promise<unknown> };
   close(): void;
 }
 
-/** Mark a filesystem-writing engine operation so the watcher ignores it. */
-export async function withEngineWrite<T>(
-  instance: Instance,
-  fn: () => Promise<T>,
-): Promise<T> {
-  instance.engineWrites.depth += 1;
-  try {
-    return await fn();
-  } finally {
-    instance.engineWrites.depth -= 1;
-  }
+/**
+ * Run a wiki-mutating engine operation.
+ *
+ * Two jobs, both structural: the operation is serialized against every other
+ * engine write (git allows exactly one index operation at a time, and the API,
+ * the job runner, and the watcher all run concurrently in a live engine), and
+ * it is marked so the file watcher does not mistake the engine's own output
+ * for a human edit.
+ *
+ * Not re-entrant: never call this from inside another withEngineWrite.
+ */
+export function withEngineWrite<T>(instance: Instance, fn: () => Promise<T>): Promise<T> {
+  const run = async (): Promise<T> => {
+    instance.engineWrites.depth += 1;
+    try {
+      return await fn();
+    } finally {
+      instance.engineWrites.depth -= 1;
+    }
+  };
+  // Chain regardless of whether the previous operation succeeded.
+  const result = instance.repoLock.chain.then(run, run);
+  instance.repoLock.chain = result.catch(() => undefined);
+  return result;
 }
 
 export interface InitInstanceOptions {
@@ -137,6 +152,7 @@ export async function initInstance(options: InitInstanceOptions): Promise<Instan
     git,
     config,
     engineWrites: { depth: 0 },
+    repoLock: { chain: Promise.resolve() },
     close: () => db.close(),
   };
 }
@@ -172,6 +188,7 @@ export function openInstance(dir: string): Instance {
     git: simpleGit(wikiRoot),
     config,
     engineWrites: { depth: 0 },
+    repoLock: { chain: Promise.resolve() },
     close: () => db.close(),
   };
 }

@@ -10,6 +10,7 @@ import { Command } from 'commander';
 
 import { AUTH_TOKEN_FILENAME } from '../api/auth.js';
 import { createPlannerFromEnv } from '../ingest/provider.js';
+import { replayIngest } from '../ingest/replay.js';
 import { initInstance, openInstance } from '../instance/instance.js';
 import { captureJournal } from '../journal/capture.js';
 import { formatFindings, lintInstance } from '../lint/lint.js';
@@ -104,6 +105,26 @@ program
         ...(options.date !== undefined ? { date: options.date } : {}),
       });
       console.log(`captured ${captured.sourceRef} (ingest job ${captured.jobId})`);
+    } finally {
+      instance.close();
+    }
+  });
+
+program
+  .command('reingest')
+  .description('clear the derived wiki and replay ingest over every registered source')
+  .argument('<dir>', 'instance directory')
+  .action(async (dir: string) => {
+    const planner = createPlannerFromEnv();
+    if (planner === undefined) {
+      throw new Error('reingest needs an AI provider; unset VELUM_AI_DISABLED');
+    }
+    const instance = openInstance(dir);
+    try {
+      const result = await replayIngest(instance, planner);
+      const applied = result.outcomes.filter((o) => o.outcome === 'auto_applied').length;
+      const queued = result.outcomes.length - applied;
+      console.log(`replayed ${result.outcomes.length} source(s): ${applied} applied, ${queued} queued for review`);
     } finally {
       instance.close();
     }

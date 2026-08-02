@@ -97,7 +97,7 @@ docs/              — the specs (start with Foundation.md)
 | Stage | Description | Status |
 |-------|-------------|--------|
 | 1 | Substrate Foundations (workspace, SQLite, schema pack, mechanical lint, job runner) | **Complete** (2026-08-01) |
-| 2 | Journal and Ingest (Agent SDK, write gate, review queue) | Not started |
+| 2 | Journal and Ingest (Agent SDK, write gate, review queue) | **Complete** (2026-08-01) |
 | 3 | Native Client MVP (Tauri, Windows + macOS) | Not started |
 | 4 | Conversations (grounded chat, evidence-safe summaries) | Not started |
 | 5 | MCP Server (Claude Desktop / Claude Code / Kiro) | Not started |

@@ -80,6 +80,46 @@ Two cites [src: journal/2026-08-01] and again [src: journal/2026-08-01#p2].
   });
 });
 
+describe('write gate — concurrency', () => {
+  it('serializes concurrent engine writes (git allows one index operation)', async () => {
+    fixture = await createFixtureInstance();
+    const { instance } = fixture;
+    const { registerSource } = await import('../../src/sources/registry.js');
+
+    // A live engine runs the API, the job runner, and the watcher at once:
+    // source registration and wiki applies can overlap. Before the repo lock
+    // this raced on .git/index.lock and failed with a GitError.
+    const results = await Promise.all([
+      applyEdits(instance, linkedNoteEdits('a', notePage('A')), 'apply a'),
+      registerSource(instance, {
+        kind: 'journal',
+        sourceRef: 'journal/2026-08-02',
+        content: 'concurrent capture\n',
+      }),
+      applyEdits(
+        instance,
+        [{ pagePath: 'wiki/notes/b.md', content: notePage('B') }],
+        'apply b',
+      ),
+      registerSource(instance, {
+        kind: 'journal',
+        sourceRef: 'journal/2026-08-03',
+        content: 'another concurrent capture\n',
+      }),
+    ]);
+
+    expect(results[0]).toMatchObject({ applied: true });
+    expect(results[1].sourceRef).toBe('journal/2026-08-02');
+    expect(results[3].sourceRef).toBe('journal/2026-08-03');
+    expect((await instance.git.status()).isClean()).toBe(true);
+    // Every operation produced its own commit, none lost
+    const messages = (await instance.git.log()).all.map((c) => c.message);
+    expect(messages).toContain('apply a');
+    expect(messages).toContain('register source journal/2026-08-02');
+    expect(messages).toContain('register source journal/2026-08-03');
+  });
+});
+
 describe('write gate — rejection paths', () => {
   it('reverts a change that introduces lint findings', async () => {
     fixture = await createFixtureInstance();
@@ -109,6 +149,38 @@ Cites something unregistered [src: journal/2099-01-01].
     expect((await instance.git.status()).isClean()).toBe(true);
     const log = await instance.git.log();
     expect(log.latest?.message).toBe('register source journal/2026-08-01');
+  });
+
+  it('a rejected apply reverts only its own pages, sparing uncommitted human edits', async () => {
+    fixture = await createFixtureInstance();
+    const { instance } = fixture;
+    await applyEdits(instance, linkedNoteEdits('kept', notePage('Original')), 'seed');
+
+    // The user is mid-edit in Obsidian; the watcher hasn't committed it yet.
+    const humanEdit = notePage('My in-flight edit');
+    writeFile(instance.wikiRoot, 'wiki/notes/kept.md', humanEdit);
+
+    const result = await applyEdits(
+      instance,
+      [
+        {
+          pagePath: 'wiki/notes/bad.md',
+          content: `---
+type: note
+sensitivity: internal
+---
+
+Unregistered [src: journal/2099-01-01].
+`,
+        },
+      ],
+      'should not land',
+    );
+    expect(result.applied).toBe(false);
+    // The gate's own page is gone…
+    expect(existsSync(join(instance.wikiRoot, 'wiki/notes/bad.md'))).toBe(false);
+    // …and the human's uncommitted edit survives.
+    expect(readFileSync(join(instance.wikiRoot, 'wiki/notes/kept.md'), 'utf8')).toBe(humanEdit);
   });
 
   it('pre-existing findings do not block an unrelated valid change', async () => {

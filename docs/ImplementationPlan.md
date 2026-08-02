@@ -58,7 +58,7 @@ mechanically linted.
 
 ---
 
-## Stage 2 — Journal and Ingest
+## Stage 2 — Journal and Ingest ✅ (completed 2026-08-01)
 
 ### Goal
 The substrate compounds: sources in, cited wiki pages out, with the write gate
@@ -82,11 +82,36 @@ protecting the wiki.
 
 ### Exit Criteria
 - A week of real journal entries produces a wiki that passes mechanical lint,
-  with every claim's citation resolving to a real source
+  with every claim's citation resolving to a real source ✅
 - Low-confidence integrations reliably land in the review queue, and approving
-  or rejecting them behaves correctly
+  or rejecting them behaves correctly ✅
 - Deleting the wiki and replaying ingest over registered sources regenerates
-  equivalent pages (repairability demonstrated)
+  equivalent pages (repairability demonstrated) ✅ (byte-identical pages)
+
+### Notes from execution
+- **Write gate contract.** A plan is rejected when it introduces *new*
+  mechanical lint findings; pre-existing findings never block an unrelated
+  change. Rejection reverts exactly the pages the attempt wrote, so a
+  human's uncommitted out-of-band edit is never collateral damage.
+  Auto-apply threshold: confidence ≥ 0.8. A confident plan the gate rejects
+  queues for review rather than being dropped.
+- **User-authored passages** are protected mechanically: the pack may declare
+  a `userAuthoredMarkers` pair, and any automated edit that fails to
+  reproduce a marked passage verbatim is refused.
+- **Engine writes are serialized** (one git index operation at a time) and
+  marked, so the watcher never mistakes engine output for a human edit. Both
+  live in `withEngineWrite`.
+- **Reconciliation** is ingest's sibling: same confidence routing, but the
+  human-edited page is authoritative and a plan that would rewrite it is
+  refused. Its proposals carry no source.
+- **Provider seam** is environment configuration: `VELUM_AI_PROVIDER`
+  (`anthropic` | `bedrock`), `VELUM_AI_MODEL`, `VELUM_AI_DISABLED`. A runtime
+  with no provider leaves ingest jobs pending rather than failing them —
+  runners claim only job types they can handle.
+- **API auth**: a per-install token in `<instance>/auth-token`; `/health` is
+  the one unauthenticated route so a client can find the engine first.
+- Imported sources may carry a sensitivity class assigned by path mapping
+  (`sources.sensitivity`, validated against the pack).
 
 ---
 
