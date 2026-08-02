@@ -44,6 +44,14 @@ Stages 1–2 are complete.
   installed here. See `ImplementationPlan.md` Stage 3 → Status before
   continuing.
 
+- **Stage 4 (Conversations) — built.** Immutable sequence-ordered messages,
+  append-only versioned summaries with message-level provenance, context
+  assembly following AIDesign's memory model, the thought partner with the
+  evidence doctrine stated as rules, quiet-conversation promotion into the
+  normal ingest path, plus API and client module. The remaining exit
+  criterion (does the partner actually cite and decline?) needs a real-model
+  evaluation run — see `backlog.md`.
+
 CLI: `velum init | serve | lint | journal | import | reingest | source register`.
 
 ## Commands

@@ -181,7 +181,7 @@ provider seam, and the engine drives an installed one.
 
 ---
 
-## Stage 4 — Conversations
+## Stage 4 — Conversations 🚧 (built; one criterion needs a real-model run)
 
 ### Goal
 Grounded chat in the client; conversations join the substrate as sources.
@@ -195,9 +195,44 @@ Grounded chat in the client; conversations join the substrate as sources.
 
 ### Exit Criteria
 - Partner responses cite wiki pages when making claims about the user's
-  history, and decline when evidence is insufficient
+  history, and decline when evidence is insufficient — **harness verified,
+  behavior not.** The partner is handed the assembled wiki and only that,
+  told to cite pages inline, told to say so plainly when the wiki holds
+  nothing, and told to label interpretation and hypothesis; when the wiki
+  matches nothing the grounding block says so explicitly. Whether the model
+  *obeys* those instructions is an evaluation question, not a contract one —
+  see below.
 - Conversations flow into the wiki via the normal ingest path with citations
-  back to specific messages
+  back to specific messages ✅ — promote → ingest → the wiki is lint-clean
+  and the Citation Ledger holds `msg-1`/`msg-4` fragments against the
+  conversation source.
+
+### Notes from execution
+- **Messages are immutable and summaries append-only, enforced by database
+  triggers** — messages reject UPDATE/DELETE; a summary may only flip
+  `is_current`, so superseded versions remain and how understanding of a
+  conversation changed stays inspectable.
+- **Context assembly** follows the memory model in retrieval order: identity
+  pages (profile/canon) always, compiled wiki pages ranked against the
+  question and widened by one hop of link traversal, then the summary and the
+  tail of the conversation. Raw sources are deliberately excluded — they are
+  for drill-down. Page caps and message caps keep context small.
+- **Summaries are rate-limited and debounced** (60 s debounce, 5 min minimum
+  interval, 4-message floor) and skip when no new messages have been said.
+- **Promotion is one-way and idempotent**: sources are immutable, so a
+  conversation registers once. Conversations too small to be worth compiling
+  are skipped by the sweep, not failed.
+- The API and UI **degrade honestly with no provider**: 503 with a plain
+  reason, surfaced in the composer, and the user's draft is kept.
+
+### Still to do
+- An **evaluation run against a real model** is what would actually settle
+  the first criterion: does the partner cite when it should, and decline when
+  the wiki is empty? `TESTING.md` classifies these as manual and
+  non-CI-gating; the harness is ready and the fixture wiki exists. Tracked in
+  `backlog.md`.
+- Streaming responses. The provider streams internally, but the API returns
+  the completed turn; a long reply currently arrives all at once.
 
 ---
 

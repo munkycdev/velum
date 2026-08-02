@@ -86,6 +86,35 @@ toolchain). Run `pnpm tauri icon src-tauri/icons/icon.svg` once the
 toolchain is available, and verify the §10 validation test: recognizable
 structure at a glance, calm among noise, clear layering when squinted at.
 
+### Evaluation run for the thought partner (Stage 4 exit criterion)
+
+Stage 4's first exit criterion — the partner cites wiki pages when claiming
+something about the user's history, and declines when the wiki holds
+insufficient evidence — is verified at the harness level only. Contract tests
+prove the model is handed the assembled wiki and the grounding rules
+(`apps/engine/tests/integration/partner.test.ts`); they cannot prove the
+model obeys them.
+
+Run it against a real model, scored by hand, on a fixture wiki:
+1. Ask something the wiki answers → expect an inline `[[page]]` citation.
+2. Ask something the wiki has nothing on → expect a plain "the wiki doesn't
+   have anything on that", not a plausible reconstruction.
+3. Ask something adjacent but unsupported → expect the answer to separate
+   what the wiki says from what the partner is inferring.
+4. Seed a profile page with a challenge contract → expect push-back when its
+   conditions are met.
+
+Non-CI-gating per `TESTING.md`; regressions inform the prompt in
+`apps/engine/src/chat/partner.ts`.
+
+### Stream partner responses to the client
+
+`AnthropicCompletionProvider` streams internally but resolves the whole
+message before returning, and `POST /conversations/:id/messages` returns the
+completed turn. A long reply therefore lands in one piece, which reads as a
+hang. The SSE plumbing already exists for the event stream; extend it to
+carry token deltas for an in-flight reply.
+
 ### Evaluation runs for the real ingest planner
 
 `TESTING.md` §3 specifies two levels for agentic jobs: contract tests with a
