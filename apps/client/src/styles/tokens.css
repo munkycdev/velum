@@ -1,0 +1,151 @@
+/*
+ * Velum design tokens — docs/VisualIdentity.md.
+ *
+ * One calm design language on both platforms: warm neutral, editorial,
+ * paper-like. Never pure black, never saturated. Dark mode lifts the palette
+ * in value rather than inverting it — "paper in low light".
+ *
+ * Public Sans is the single typeface; hierarchy comes from size and weight,
+ * never from a second family. The font files are vendored at packaging time
+ * (see docs/backlog.md); until then the stack falls back to the platform's
+ * closest calm sans, which keeps proportions honest on both webviews.
+ */
+
+:root {
+  --font-sans: 'Public Sans', 'Segoe UI Variable Text', 'SF Pro Text', -apple-system,
+    system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SF Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+
+  /* Type scale — restrained, editorial. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --leading-tight: 1.3;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+
+  /* Tracking: the wordmark sits slightly expanded (VisualIdentity §Wordmark). */
+  --tracking-wordmark: 0.03em;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 11px;
+
+  /* Softness should feel tactile (paper), not bubbly (UI chrome). */
+  --shadow-raised: 0 1px 2px rgb(46 43 39 / 0.06), 0 2px 8px rgb(46 43 39 / 0.05);
+  --shadow-overlay: 0 4px 12px rgb(46 43 39 / 0.1), 0 16px 40px rgb(46 43 39 / 0.12);
+
+  --duration-fast: 90ms;
+  --duration-normal: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+
+  --rail-width: 13rem;
+}
+
+/* Light: warm paper. */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f7f5f1;
+  --bg-sunken: #efece6;
+  --surface: #fdfcfa;
+  --surface-raised: #ffffff;
+
+  --ink: #2e2b27; /* never pure black */
+  --ink-muted: #6b655c;
+  --ink-faint: #948c81;
+
+  --line: #e3ded6;
+  --line-strong: #d2cbc0;
+
+  --accent: #7a6144; /* warm neutral, desaturated — the family of the mark */
+  --accent-soft: #efe7dc;
+  --accent-ink: #ffffff;
+
+  --focus-ring: #a08a68;
+
+  --danger: #8c4b3f;
+  --danger-soft: #f4e6e2;
+  --positive: #4c6b4f;
+  --positive-soft: #e6efe5;
+}
+
+/* Dark: the same paper, in low light. Values lift; nothing inverts or glows. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --bg: #1c1a18;
+    --bg-sunken: #171514;
+    --surface: #24211e;
+    --surface-raised: #2b2724;
+
+    --ink: #e8e3db;
+    --ink-muted: #a8a096;
+    --ink-faint: #7d766c;
+
+    --line: #35312c;
+    --line-strong: #453f39;
+
+    --accent: #c4a983;
+    --accent-soft: #332c24;
+    --accent-ink: #1c1a18;
+
+    --focus-ring: #b39a74;
+
+    --danger: #c08578;
+    --danger-soft: #3a2823;
+    --positive: #8fae90;
+    --positive-soft: #232d24;
+
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.25);
+    --shadow-overlay: 0 4px 12px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.45);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #1c1a18;
+  --bg-sunken: #171514;
+  --surface: #24211e;
+  --surface-raised: #2b2724;
+
+  --ink: #e8e3db;
+  --ink-muted: #a8a096;
+  --ink-faint: #7d766c;
+
+  --line: #35312c;
+  --line-strong: #453f39;
+
+  --accent: #c4a983;
+  --accent-soft: #332c24;
+  --accent-ink: #1c1a18;
+
+  --focus-ring: #b39a74;
+
+  --danger: #c08578;
+  --danger-soft: #3a2823;
+  --positive: #8fae90;
+  --positive-soft: #232d24;
+
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.25);
+  --shadow-overlay: 0 4px 12px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.45);
+}

@@ -150,6 +150,41 @@ describe('diagnostics', () => {
   });
 });
 
+describe('browser access (CORS)', () => {
+  // The Tauri webview is cross-origin to 127.0.0.1, so these headers are
+  // required in production, not only for the dev server.
+  it('allows the Tauri and localhost dev origins', async () => {
+    for (const origin of [
+      'tauri://localhost',
+      'http://tauri.localhost',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ]) {
+      const res = await api('/wiki/pages', { headers: { origin } });
+      expect(res.status, origin).toBe(200);
+      expect(res.headers.get('access-control-allow-origin'), origin).toBe(origin);
+    }
+  });
+
+  it('answers preflight for the authorization header', async () => {
+    const res = await api('/journal', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization',
+      },
+    });
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-headers')).toContain('authorization');
+  });
+
+  it('does not reflect arbitrary origins', async () => {
+    const res = await api('/wiki/pages', { headers: { origin: 'https://evil.example' } });
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
+
 describe('live updates', () => {
   it('serves events after a cursor', async () => {
     const first = (await (await api('/events?after=0')).json()) as {

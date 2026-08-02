@@ -39,8 +39,41 @@ import { loadOrCreateAuthToken } from './auth.js';
 /** How often the SSE stream polls the event log for new rows. */
 const SSE_POLL_MS = 400;
 
+/**
+ * Origins allowed to call the API from a browser context.
+ *
+ * The Tauri webview is cross-origin to 127.0.0.1 just as a dev server is, so
+ * this is required in production, not merely for `pnpm dev`. It is not the
+ * security boundary — the per-install token is — but the allowlist stays
+ * explicit rather than reflecting whatever asks.
+ */
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^tauri:\/\/localhost$/,
+  /^https?:\/\/tauri\.localhost$/,
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+];
+
+export function isAllowedOrigin(origin: string): boolean {
+  return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
+}
+
 export function createApi(instance: Instance, authToken: string): Hono {
   const app = new Hono();
+
+  app.use('*', async (c, next) => {
+    const origin = c.req.header('origin');
+    if (origin !== undefined && isAllowedOrigin(origin)) {
+      c.header('access-control-allow-origin', origin);
+      c.header('vary', 'origin');
+      c.header('access-control-allow-headers', 'authorization, content-type');
+      c.header('access-control-allow-methods', 'GET, POST, OPTIONS');
+      c.header('access-control-max-age', '600');
+    }
+    if (c.req.method === 'OPTIONS') {
+      return c.body(null, origin !== undefined && isAllowedOrigin(origin) ? 204 : 403);
+    }
+    return next();
+  });
 
   // Health stays unauthenticated so a client can find the engine pre-auth.
   app.get('/health', (c) =>
