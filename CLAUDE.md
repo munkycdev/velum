@@ -44,13 +44,17 @@ Stages 1–2 are complete.
   installed here. See `ImplementationPlan.md` Stage 3 → Status before
   continuing.
 
-- **Stage 4 (Conversations) — built.** Immutable sequence-ordered messages,
-  append-only versioned summaries with message-level provenance, context
-  assembly following AIDesign's memory model, the thought partner with the
-  evidence doctrine stated as rules, quiet-conversation promotion into the
-  normal ingest path, plus API and client module. The remaining exit
-  criterion (does the partner actually cite and decline?) needs a real-model
-  evaluation run — see `backlog.md`.
+- **Stage 4 (Conversations) — complete.** Immutable sequence-ordered
+  messages, append-only versioned summaries with message-level provenance,
+  context assembly following AIDesign's memory model, the thought partner
+  with the evidence doctrine stated as rules, quiet-conversation promotion
+  into the normal ingest path, plus API and client module. Both exit criteria
+  verified, the behavioral one by a real-model run recorded in
+  `docs/Evaluations.md`.
+
+Real-model evaluation runs live in `apps/engine/evals/` and are deliberately
+outside `pnpm test` (see `TESTING.md`). Re-run `partner-eval.mjs` whenever
+the partner prompt changes.
 
 CLI: `velum init | serve | lint | journal | import | reingest | source register`.
 

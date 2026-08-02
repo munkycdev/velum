@@ -99,7 +99,7 @@ docs/              — the specs (start with Foundation.md)
 | 1 | Substrate Foundations (workspace, SQLite, schema pack, mechanical lint, job runner) | **Complete** (2026-08-01) |
 | 2 | Journal and Ingest (Agent SDK, write gate, review queue) | **Complete** (2026-08-01) |
 | 3 | Native Client MVP (Tauri, Windows + macOS) | In progress — frontend + engine API done; Tauri shell needs a Rust toolchain to build |
-| 4 | Conversations (grounded chat, evidence-safe summaries) | Built — one criterion awaits a real-model evaluation run |
+| 4 | Conversations (grounded chat, evidence-safe summaries) | **Complete** (2026-08-01) |
 | 5 | MCP Server (Claude Desktop / Claude Code / Kiro) | Not started |
 | 6 | Maintenance (AI lint) | Not started |
 | 7 | Source Connectors (Google, Graph, Copilot) | Not started |

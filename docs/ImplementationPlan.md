@@ -181,7 +181,7 @@ provider seam, and the engine drives an installed one.
 
 ---
 
-## Stage 4 — Conversations 🚧 (built; one criterion needs a real-model run)
+## Stage 4 — Conversations ✅ (completed 2026-08-01)
 
 ### Goal
 Grounded chat in the client; conversations join the substrate as sources.
@@ -195,13 +195,12 @@ Grounded chat in the client; conversations join the substrate as sources.
 
 ### Exit Criteria
 - Partner responses cite wiki pages when making claims about the user's
-  history, and decline when evidence is insufficient — **harness verified,
-  behavior not.** The partner is handed the assembled wiki and only that,
-  told to cite pages inline, told to say so plainly when the wiki holds
-  nothing, and told to label interpretation and hypothesis; when the wiki
-  matches nothing the grounding block says so explicitly. Whether the model
-  *obeys* those instructions is an evaluation question, not a contract one —
-  see below.
+  history, and decline when evidence is insufficient ✅ — **verified against a
+  real model**, 4/4 cases, recorded in `Evaluations.md`. It cited pages
+  inline, declined cleanly on a topic the wiki knew nothing about without
+  inventing one, labelled its own hypothesis as ungrounded, and pushed back
+  under the challenge contract. Contract tests cover the harness; this run
+  covers the behavior.
 - Conversations flow into the wiki via the normal ingest path with citations
   back to specific messages ✅ — promote → ingest → the wiki is lint-clean
   and the Citation Ledger holds `msg-1`/`msg-4` fragments against the
@@ -225,14 +224,18 @@ Grounded chat in the client; conversations join the substrate as sources.
 - The API and UI **degrade honestly with no provider**: 503 with a plain
   reason, surfaced in the composer, and the user's draft is kept.
 
+- **Two chat backends**, because the seam is configuration: an API key uses
+  the Anthropic SDK directly; otherwise an installed Claude Code, which
+  carries its own credentials, so chat works with no API key to manage.
+  `VELUM_CHAT_BACKEND` overrides the choice.
+
 ### Still to do
-- An **evaluation run against a real model** is what would actually settle
-  the first criterion: does the partner cite when it should, and decline when
-  the wiki is empty? `TESTING.md` classifies these as manual and
-  non-CI-gating; the harness is ready and the fixture wiki exists. Tracked in
-  `backlog.md`.
 - Streaming responses. The provider streams internally, but the API returns
-  the completed turn; a long reply currently arrives all at once.
+  the completed turn; a long reply currently arrives all at once. Tracked in
+  `backlog.md`.
+- The evaluation is one run on a small, friendly fixture wiki. Re-run it when
+  the partner prompt changes, and widen the corpus before trusting it as a
+  regression signal.
 
 ---
 
