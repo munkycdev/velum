@@ -20,7 +20,7 @@ import { eq } from 'drizzle-orm';
 
 import { appendEvent } from '../db/events.js';
 import { sources } from '../db/schema.js';
-import type { Instance } from '../instance/instance.js';
+import { withEngineWrite, type Instance } from '../instance/instance.js';
 import { newId, nowIso } from '../util.js';
 
 export class SourceRegistrationError extends Error {
@@ -100,10 +100,12 @@ export async function registerSource(
     );
   }
 
-  mkdirSync(dirname(contentPath), { recursive: true });
-  writeFileSync(contentPath, input.content, 'utf8');
-  await instance.git.add(contentLocation);
-  await instance.git.commit(`register source ${sourceRef}`);
+  await withEngineWrite(instance, async () => {
+    mkdirSync(dirname(contentPath), { recursive: true });
+    writeFileSync(contentPath, input.content, 'utf8');
+    await instance.git.add(contentLocation);
+    await instance.git.commit(`register source ${sourceRef}`);
+  });
 
   const sourceId = newId();
   const capturedAt = nowIso();

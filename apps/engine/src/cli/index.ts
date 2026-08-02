@@ -8,9 +8,12 @@ import { readFileSync } from 'node:fs';
 import { isSourceKind } from '@velum/core';
 import { Command } from 'commander';
 
+import { AUTH_TOKEN_FILENAME } from '../api/auth.js';
+import { createPlannerFromEnv } from '../ingest/provider.js';
 import { initInstance, openInstance } from '../instance/instance.js';
 import { captureJournal } from '../journal/capture.js';
 import { formatFindings, lintInstance } from '../lint/lint.js';
+import { startEngine } from '../runtime.js';
 import { registerSource } from '../sources/registry.js';
 
 const program = new Command();
@@ -51,6 +54,33 @@ program
     } finally {
       instance.close();
     }
+  });
+
+program
+  .command('serve')
+  .description('run the engine: localhost API, wiki watcher, and job runner')
+  .argument('<dir>', 'instance directory')
+  .option('--port <port>', 'port to bind on 127.0.0.1 (default: ephemeral)', (v) => Number(v))
+  .action(async (dir: string, options: { port?: number }) => {
+    const instance = openInstance(dir);
+    const planner = createPlannerFromEnv();
+    const engine = await startEngine(instance, {
+      ...(options.port !== undefined ? { port: options.port } : {}),
+      ...(planner !== undefined ? { planner } : {}),
+    });
+    console.log(`velum engine on http://127.0.0.1:${engine.server.port}`);
+    console.log(`auth token: ${instance.dir}/${AUTH_TOKEN_FILENAME}`);
+    if (planner === undefined) {
+      console.log('no AI provider configured — ingest jobs will queue until one is');
+    }
+    const shutdown = () => {
+      void engine.stop().then(() => {
+        instance.close();
+        process.exit(0);
+      });
+    };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
   });
 
 program

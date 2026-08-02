@@ -20,14 +20,17 @@ export interface IngestSourceView {
 export interface IngestPlanRequest {
   wikiRoot: string;
   pack: PackManifest;
-  source: IngestSourceView;
+  /** Present in ingest mode; reconcile mode is triggered by a page, not a source. */
+  source?: IngestSourceView;
   /**
-   * "ingest": integrate a new source. "reconcile": a human edit or
-   * superseding source is authoritative; bring the rest of the wiki in line.
+   * "ingest": integrate a new source. "reconcile": a human edit is
+   * authoritative; bring the rest of the wiki in line with it.
    */
   mode: 'ingest' | 'reconcile';
   /** For reconcile mode: the wiki page whose content is authoritative. */
   authoritativePagePath?: string;
+  /** For reconcile mode: that page's current content. */
+  authoritativeContent?: string;
 }
 
 export interface IngestPlan {

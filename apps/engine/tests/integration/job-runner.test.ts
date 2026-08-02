@@ -150,14 +150,39 @@ describe('job runner', () => {
     expect(listEvents(handle.db, 'job_completed')).toHaveLength(1);
   });
 
-  it('fails jobs with no registered handler', async () => {
+  it('leaves job types it cannot handle for a runner that can', async () => {
     const { handle } = freshDb();
-    const { jobId } = enqueueJob(handle.db, 'mystery', {}, { maxRetries: 0 });
-    const runner = new JobRunner(handle.db, {});
-    await runner.runOnce();
-    const job = getJob(handle.db, jobId);
-    expect(job?.status).toBe('failed');
-    expect(job?.lastError).toContain('no handler registered');
+    // An engine process without an AI provider has no ingest handler; those
+    // jobs must wait, not fail.
+    const { jobId } = enqueueJob(handle.db, 'ingest', {});
+    const withoutHandler = new JobRunner(handle.db, {});
+    expect(await withoutHandler.runOnce()).toBe(false);
+    expect(getJob(handle.db, jobId)?.status).toBe('pending');
+
+    let ran = 0;
+    const withHandler = new JobRunner(handle.db, {
+      ingest: () => {
+        ran += 1;
+      },
+    });
+    expect(await withHandler.runOnce()).toBe(true);
+    expect(ran).toBe(1);
+    expect(getJob(handle.db, jobId)?.status).toBe('completed');
+  });
+
+  it('claims only the job types it has handlers for', async () => {
+    const { handle } = freshDb();
+    enqueueJob(handle.db, 'ingest', {});
+    const wanted = enqueueJob(handle.db, 'reconcile', {});
+    const seen: string[] = [];
+    const runner = new JobRunner(handle.db, {
+      reconcile: (_payload, job) => {
+        seen.push(job.jobId);
+      },
+    });
+    expect(await runner.runOnce()).toBe(true);
+    expect(await runner.runOnce()).toBe(false);
+    expect(seen).toEqual([wanted.jobId]);
   });
 
   it('retries a throwing handler until it succeeds', async () => {

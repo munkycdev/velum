@@ -10,16 +10,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { extractCitations, formatSourceRef } from '@velum/core';
-import { eq, inArray } from 'drizzle-orm';
-
 import { appendEvent } from '../db/events.js';
-import { citations, sources } from '../db/schema.js';
-import type { Instance } from '../instance/instance.js';
+import { withEngineWrite, type Instance } from '../instance/instance.js';
 import { lintInstance } from '../lint/lint.js';
-import { isExcluded, loadPage } from '../lint/pages.js';
 import type { LintFinding } from '../lint/types.js';
-import { newId, nowIso } from '../util.js';
+import { refreshCitationLedger } from './ledger.js';
 
 export interface PageEdit {
   /** Wiki-root-relative path, e.g. "wiki/problems/perf-drift.md". */
@@ -100,36 +95,6 @@ function newFindings(before: LintFinding[], after: LintFinding[]): LintFinding[]
   return after.filter((f) => !seen.has(`${f.rule}|${f.path ?? ''}|${f.message}`));
 }
 
-/** Rebuild the Citation Ledger rows for the given pages from their content. */
-function refreshCitationLedger(instance: Instance, edits: PageEdit[]): void {
-  const db = instance.db.db;
-  db.delete(citations)
-    .where(inArray(citations.pagePath, edits.map((e) => e.pagePath)))
-    .run();
-  for (const edit of edits) {
-    const page = loadPage(edit.content, edit.pagePath.replace(/^wiki\//, ''));
-    for (const citation of extractCitations(page.raw).citations) {
-      if (isExcluded(page, citation.start)) continue;
-      const ref = formatSourceRef(citation.ref);
-      const source = db.select().from(sources).where(eq(sources.sourceRef, ref)).get();
-      // Lint has already verified resolvability; a miss here is a bug.
-      if (source === undefined) {
-        throw new WriteGateError(`citation ${ref} does not resolve after lint passed`);
-      }
-      db.insert(citations)
-        .values({
-          citationId: newId(),
-          pagePath: edit.pagePath,
-          sourceId: source.sourceId,
-          fragment: citation.fragment ?? null,
-          receipt: citation.receipt ?? null,
-          createdAt: nowIso(),
-        })
-        .run();
-    }
-  }
-}
-
 async function revertWorkingTree(instance: Instance): Promise<void> {
   await instance.git.raw(['checkout', '--', '.']);
   await instance.git.clean('f', ['-d']);
@@ -146,34 +111,40 @@ export async function applyEdits(
 ): Promise<ApplyResult> {
   validateEdits(edits);
 
-  const violation = findViolatedUserPassages(instance, edits);
-  if (violation !== undefined) {
-    return { applied: false, findings: [], reason: violation };
-  }
+  return withEngineWrite(instance, async () => {
+    const violation = findViolatedUserPassages(instance, edits);
+    if (violation !== undefined) {
+      return { applied: false, findings: [], reason: violation };
+    }
 
-  const before = lintInstance(instance);
-  for (const edit of edits) {
-    const full = join(instance.wikiRoot, edit.pagePath);
-    mkdirSync(dirname(full), { recursive: true });
-    writeFileSync(full, edit.content, 'utf8');
-  }
+    const before = lintInstance(instance);
+    for (const edit of edits) {
+      const full = join(instance.wikiRoot, edit.pagePath);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, edit.content, 'utf8');
+    }
 
-  const introduced = newFindings(before, lintInstance(instance));
-  if (introduced.length > 0) {
-    await revertWorkingTree(instance);
-    return {
-      applied: false,
-      findings: introduced,
-      reason: 'the change introduces mechanical lint findings',
-    };
-  }
+    const introduced = newFindings(before, lintInstance(instance));
+    if (introduced.length > 0) {
+      await revertWorkingTree(instance);
+      return {
+        applied: false,
+        findings: introduced,
+        reason: 'the change introduces mechanical lint findings',
+      };
+    }
 
-  refreshCitationLedger(instance, edits);
-  await instance.git.add(edits.map((e) => e.pagePath));
-  const commit = await instance.git.commit(commitMessage);
-  appendEvent(instance.db.db, {
-    kind: 'wiki_write_applied',
-    payload: { pages: edits.map((e) => e.pagePath), commit: commit.commit, commitMessage },
+    refreshCitationLedger(instance, {
+      pagePaths: edits.map((e) => e.pagePath),
+      contents: new Map(edits.map((e) => [e.pagePath, e.content])),
+      strict: true,
+    });
+    await instance.git.add(edits.map((e) => e.pagePath));
+    const commit = await instance.git.commit(commitMessage);
+    appendEvent(instance.db.db, {
+      kind: 'wiki_write_applied',
+      payload: { pages: edits.map((e) => e.pagePath), commit: commit.commit, commitMessage },
+    });
+    return { applied: true, commit: commit.commit };
   });
-  return { applied: true, commit: commit.commit };
 }

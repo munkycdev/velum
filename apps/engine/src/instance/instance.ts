@@ -31,6 +31,13 @@ const instanceConfigSchema = z.strictObject({
   version: z.literal(1),
   wikiRoot: z.string().min(1),
   db: z.string().min(1),
+  /** Attribution for commits made on the user's behalf by the file watcher. */
+  user: z
+    .strictObject({
+      name: z.string().min(1),
+      email: z.string().min(1),
+    })
+    .optional(),
 });
 
 export type InstanceConfig = z.output<typeof instanceConfigSchema>;
@@ -49,7 +56,26 @@ export interface Instance {
   db: DatabaseHandle;
   pack: PackManifest;
   git: SimpleGit;
+  config: InstanceConfig;
+  /**
+   * Depth counter for engine-originated filesystem writes; the file watcher
+   * ignores events while it is non-zero (they are not human edits).
+   */
+  engineWrites: { depth: number };
   close(): void;
+}
+
+/** Mark a filesystem-writing engine operation so the watcher ignores it. */
+export async function withEngineWrite<T>(
+  instance: Instance,
+  fn: () => Promise<T>,
+): Promise<T> {
+  instance.engineWrites.depth += 1;
+  try {
+    return await fn();
+  } finally {
+    instance.engineWrites.depth -= 1;
+  }
 }
 
 export interface InitInstanceOptions {
@@ -80,6 +106,8 @@ export async function initInstance(options: InitInstanceOptions): Promise<Instan
     mkdirSync(join(wikiRoot, keep), { recursive: true });
     writeFileSync(join(wikiRoot, keep, '.gitkeep'), '', 'utf8');
   }
+  // The watched capture file: jot lines in any editor; the engine drains them.
+  writeFileSync(join(wikiRoot, 'inbox.md'), '', 'utf8');
 
   const git = simpleGit(wikiRoot);
   await git.init();
@@ -100,7 +128,17 @@ export async function initInstance(options: InitInstanceOptions): Promise<Instan
   const config: InstanceConfig = { version: 1, wikiRoot: 'wiki-root', db: 'velum.db' };
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
 
-  return { dir, wikiRoot, dbPath, db, pack, git, close: () => db.close() };
+  return {
+    dir,
+    wikiRoot,
+    dbPath,
+    db,
+    pack,
+    git,
+    config,
+    engineWrites: { depth: 0 },
+    close: () => db.close(),
+  };
 }
 
 /** Open an initialized instance, failing loudly on anything missing or invalid. */
@@ -132,6 +170,8 @@ export function openInstance(dir: string): Instance {
     db,
     pack,
     git: simpleGit(wikiRoot),
+    config,
+    engineWrites: { depth: 0 },
     close: () => db.close(),
   };
 }

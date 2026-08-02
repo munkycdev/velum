@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 
 import { appendEvent } from '../db/events.js';
 import { citations, sources } from '../db/schema.js';
-import type { Instance } from '../instance/instance.js';
+import { withEngineWrite, type Instance } from '../instance/instance.js';
 import { runIngest, type IngestOutcome } from './ingest.js';
 import type { IngestPlanner } from './planner.js';
 
@@ -23,18 +23,20 @@ export interface ReplayResult {
 
 /** Remove every derived page (and its ledger rows), committing the clearing. */
 export async function clearWiki(instance: Instance): Promise<void> {
-  const wikiDir = join(instance.wikiRoot, 'wiki');
-  for (const entry of readdirSync(wikiDir, { withFileTypes: true })) {
-    if (entry.name === '.gitkeep') continue;
-    rmSync(join(wikiDir, entry.name), { recursive: true, force: true });
-  }
-  instance.db.db.delete(citations).run();
-  await instance.git.add('.');
-  const status = await instance.git.status();
-  if (!status.isClean()) {
-    await instance.git.commit('reingest: clear derived wiki');
-  }
-  appendEvent(instance.db.db, { kind: 'wiki_cleared' });
+  await withEngineWrite(instance, async () => {
+    const wikiDir = join(instance.wikiRoot, 'wiki');
+    for (const entry of readdirSync(wikiDir, { withFileTypes: true })) {
+      if (entry.name === '.gitkeep') continue;
+      rmSync(join(wikiDir, entry.name), { recursive: true, force: true });
+    }
+    instance.db.db.delete(citations).run();
+    await instance.git.add('.');
+    const status = await instance.git.status();
+    if (!status.isClean()) {
+      await instance.git.commit('reingest: clear derived wiki');
+    }
+    appendEvent(instance.db.db, { kind: 'wiki_cleared' });
+  });
 }
 
 /**

@@ -108,9 +108,8 @@ export const proposals = sqliteTable(
   'proposals',
   {
     proposalId: text('proposal_id').primaryKey(),
-    sourceId: text('source_id')
-      .notNull()
-      .references(() => sources.sourceId),
+    /** Null for reconciliation proposals (triggered by a human edit, not a source). */
+    sourceId: text('source_id').references(() => sources.sourceId),
     jobId: text('job_id'),
     /** pending | approved | rejected | auto_applied | apply_failed */
     status: text('status').notNull().default('pending'),

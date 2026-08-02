@@ -38,15 +38,21 @@ export interface ProposalSummary {
   createdAt: string;
 }
 
-function toSummary(instance: Instance, row: ProposalRow): ProposalSummary {
+/** The subject label: the source ref for ingest, "(reconciliation)" otherwise. */
+function subjectLabel(instance: Instance, row: ProposalRow): string {
+  if (row.sourceId === null) return '(reconciliation)';
   const source = instance.db.db
     .select()
     .from(sources)
     .where(eq(sources.sourceId, row.sourceId))
     .get();
+  return source?.sourceRef ?? row.sourceId;
+}
+
+function toSummary(instance: Instance, row: ProposalRow): ProposalSummary {
   return {
     proposalId: row.proposalId,
-    sourceRef: source?.sourceRef ?? row.sourceId,
+    sourceRef: subjectLabel(instance, row),
     status: row.status,
     confidence: row.confidence,
     rationale: row.rationale,
@@ -121,17 +127,12 @@ export async function approveProposal(
   if (row.status !== 'pending') {
     throw new ReviewError(`proposal ${proposalId} is ${row.status}, not pending`);
   }
-  const source = instance.db.db
-    .select()
-    .from(sources)
-    .where(eq(sources.sourceId, row.sourceId))
-    .get();
   const edits = JSON.parse(row.edits) as PageEdit[];
   const summary = row.rationale.split('\n')[0] ?? '';
   const result = await applyEdits(
     instance,
     edits,
-    `ingest ${source?.sourceRef ?? row.sourceId} (approved): ${summary}`,
+    `ingest ${subjectLabel(instance, row)} (approved): ${summary}`,
   );
   const db = instance.db.db;
   const now = nowIso();
