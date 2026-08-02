@@ -36,18 +36,28 @@ Stages 1–2 are complete.
   journal capture with capture-triggered ingest, reconciliation, replay,
   `inbox.md` and human-edit watchers, `velum import`, and the localhost Hono
   API.
+- **Stage 3 (Native Client MVP) — in progress.** The client-facing engine API
+  (wiki browsing, citation drill-down, diagnostics, SSE) and the React/Vite
+  frontend (Journal, Wiki, Review, Settings) are done and verified against a
+  live engine. The Tauri v2 shell is written but **has never been compiled**:
+  building it needs the Rust toolchain plus MSVC build tools, which are not
+  installed here. See `ImplementationPlan.md` Stage 3 → Status before
+  continuing.
 
-CLI: `velum init | serve | lint | journal | import | source register`.
-
-Stage 3 (Native Client MVP) is next. Executing a stage means the stage's
-Scope in `ImplementationPlan.md` is your instruction packet — see AGENTS.md
-scope modes.
+CLI: `velum init | serve | lint | journal | import | reingest | source register`.
 
 ## Commands
 
 ```bash
 pnpm build   # build before test: engine tests import @velum/core from dist
 pnpm test    # everything; also test:unit / test:integration
+```
+
+Run the client against a live engine without Tauri:
+
+```bash
+node apps/engine/dist/cli/index.js serve <instance> --port 4317
+VITE_VELUM_ENGINE_URL=http://127.0.0.1:4317 VITE_VELUM_ENGINE_TOKEN=$(cat <instance>/auth-token) pnpm --filter @velum/client dev
 ```
 
 ## Conventions

@@ -6,7 +6,7 @@
  * module so the bindings are visible in one place and cannot drift apart.
  */
 
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 
 import { Journal } from './modules/Journal.js';
 import { Review } from './modules/Review.js';
@@ -15,6 +15,7 @@ import { Wiki } from './modules/Wiki.js';
 import { Mark } from './components/Mark.js';
 import { useEngineHealth, useEngineQuery, useLiveEvents } from './engine/hooks.js';
 import { hasPrimaryModifier, shortcutLabel } from './platform.js';
+import { onMenuCommand } from './tauri-menu.js';
 import type { ProposalSummary } from './engine/types.js';
 
 export const MODULES = [
@@ -45,6 +46,11 @@ export function App(): JSX.Element {
     review.refresh(),
   );
 
+  const startCapture = useCallback(() => {
+    setActive('journal');
+    window.setTimeout(() => captureRef.current?.focus(), 0);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = moduleForShortcut(event);
@@ -56,13 +62,22 @@ export function App(): JSX.Element {
       // Cmd/Ctrl+N: capture, wherever you are.
       if (hasPrimaryModifier(event) && event.key.toLowerCase() === 'n') {
         event.preventDefault();
-        setActive('journal');
-        window.setTimeout(() => captureRef.current?.focus(), 0);
+        startCapture();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [startCapture]);
+
+  // The native menu bar (macOS) routes through the same handlers.
+  useEffect(
+    () =>
+      onMenuCommand((command) => {
+        if (command === 'new-entry') startCapture();
+        else setActive(command);
+      }),
+    [startCapture],
+  );
 
   const pending = review.data?.length ?? 0;
 

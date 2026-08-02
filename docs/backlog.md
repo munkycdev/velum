@@ -15,6 +15,43 @@ Rules:
 
 ## Open
 
+### The packaged client still assumes Node on the user's machine
+
+The Tauri shell starts the engine with `node engine/cli/index.js`
+(`apps/client/src-tauri/src/engine.rs`, `spawn_engine`). That is fine for
+development and wrong for the Stage 3 exit criterion "a non-developer could
+install and use journal → review → wiki end to end" — a non-developer has no
+Node, and the app would fail at first launch with nothing to act on.
+
+Options, roughly in order of preference: build the engine into a Node
+single-executable application and ship it as a Tauri sidecar; bundle a
+private Node runtime in the app; or port the engine's entry point to a
+compiled binary. Whichever is chosen must also carry `better-sqlite3`'s
+native binding for each target platform, which is why
+`apps/client/scripts/bundle-engine.mjs` currently prints a warning rather
+than solving it.
+
+Until this is resolved the produced installers are developer-only.
+
+### Vendor Public Sans with the client
+
+`VisualIdentity.md` specifies Public Sans as the single typeface, shipped
+with the app. `apps/client/src/styles/tokens.css` names it first in the font
+stack but no font files are vendored, so the client currently falls back to
+the platform sans. Add the woff2 files (SIL OFL) under
+`apps/client/src/assets/fonts/`, declare `@font-face` for the weights the
+type scale uses (400/500/600), and confirm rendering on both WebView2 and
+WKWebView — the spec calls out that they render differently.
+
+### Generate the platform icon set
+
+`apps/client/src-tauri/icons/icon.svg` holds the app icon per
+`VisualIdentity.md` §10, but the PNG/ICNS/ICO set that `tauri.conf.json`
+references is not generated (it needs the Tauri CLI, which needs the Rust
+toolchain). Run `pnpm tauri icon src-tauri/icons/icon.svg` once the
+toolchain is available, and verify the §10 validation test: recognizable
+structure at a glance, calm among noise, clear layering when squinted at.
+
 ### Evaluation runs for the real ingest planner
 
 `TESTING.md` §3 specifies two levels for agentic jobs: contract tests with a

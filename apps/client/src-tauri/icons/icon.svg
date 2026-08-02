@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    The Velum app icon (docs/VisualIdentity.md §10): the layered mark only, no
+    wordmark and no letters, floating in a soft square container with generous
+    internal padding. Three peer layers, gentle diagonal drift, and a centre
+    clearing that emerges from the overlap rather than being drawn. Warm
+    neutral throughout — depth comes from overlap, never from hue.
+
+    Generate the platform icon set from this file at packaging time:
+      pnpm tauri icon src-tauri/icons/icon.svg
+  -->
+  <rect width="512" height="512" rx="114" fill="#F2EFE9" />
+  <g>
+    <!-- Back layer: anchors the composition, slightly darker. -->
+    <rect x="128" y="128" width="256" height="256" rx="64" fill="#8C8377" opacity="0.90" />
+    <!-- Middle layer: true warm neutral, nudged down-right. -->
+    <rect x="164" y="164" width="256" height="256" rx="64" fill="#A79E92" opacity="0.88" />
+    <!-- Front layer: lightest, nudged up-left. -->
+    <rect x="92" y="92" width="256" height="256" rx="64" fill="#BFB7AC" opacity="0.86" />
+  </g>
+</svg>

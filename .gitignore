@@ -8,8 +8,11 @@ dist/
 # Test artifacts
 coverage/
 
-# Tauri (Stage 3+)
+# Tauri
 apps/client/src-tauri/target/
+apps/client/src-tauri/gen/
+# The engine is staged into the bundle at packaging time
+apps/client/src-tauri/engine/
 
 # Logs
 *.log

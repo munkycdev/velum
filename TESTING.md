@@ -70,14 +70,15 @@ Ingest and AI lint involve model judgment, so they are tested at two levels:
 ### 4. Client Platform QA (manual checklist, per release)
 
 Per `TechnicalDesign.md` native-feel requirements, verified on **both**
-Windows (WebView2) and macOS (WKWebView):
+Windows (WebView2) and macOS (WKWebView). The checklist lives in
+`docs/PlatformQA.md` (36 checks across launch and lifecycle, window and
+chrome, menus and shortcuts, input and interaction, accessibility, and
+end-to-end); it is deliberately manual, because these are judgments about
+feel that a green assertion would misrepresent.
 
-- Cold launch to interactive under one second
-- Menu bar (macOS) and shortcut mapping (Cmd/Ctrl) correct
-- Scrolling feel, context menus, drag-drop, IME input
-- Accessibility tree exposes the UI meaningfully
-- Light/dark theme following; custom-styled controls everywhere (no default
-  webview controls)
+Frontend logic is covered by Vitest + Testing Library under `apps/client`
+(view-model behavior and component contracts — not coverage theater). The
+things that genuinely need a running app on a real OS stay in the checklist.
 
 ## Commands
 

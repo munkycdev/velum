@@ -115,7 +115,7 @@ protecting the wiki.
 
 ---
 
-## Stage 3 — Native Client MVP
+## Stage 3 — Native Client MVP 🚧 (in progress)
 
 ### Goal
 A fast, native-feeling Tauri client on Windows and macOS over the local
@@ -132,10 +132,43 @@ engine.
 - Per-OS installers with engine + service registration
 
 ### Exit Criteria
-- Cold launch to interactive under one second on both OSes
+- Cold launch to interactive under one second on both OSes — **unverified**
 - The per-platform QA checklist (scrolling, context menus, drag-drop, IME,
-  accessibility tree) passes on both webviews
-- A non-developer could install and use journal → review → wiki end to end
+  accessibility tree) passes on both webviews — **unverified**; the checklist
+  itself is written (`PlatformQA.md`, 36 checks)
+- A non-developer could install and use journal → review → wiki end to end —
+  **not yet**; see the packaging gap below
+
+### Status
+
+**Done and verified** (against a live engine in a real browser, not only in
+tests):
+- Client-facing engine API: wiki browsing, citation drill-down to sources
+  with cited-by back-links, page history from git, diagnostics, and an SSE
+  event stream. Live updates read the event log, so a change made by the CLI
+  or an MCP client reaches an open window unprompted — demonstrated.
+- The React/Vite frontend: the four Stage 3 modules (Journal, Wiki, Review,
+  Settings/diagnostics), the `VisualIdentity` design system, custom-styled
+  controls only, system light/dark, and keyboard-first navigation with the
+  platform's own modifier.
+- Journal capture round-trips through the UI; the review queue renders a real
+  low-confidence proposal with diffs and decides it.
+
+**Written but not compiled**: the Tauri v2 shell — `tauri.conf.json`, the Rust
+entry point, engine lifecycle supervision (check, start if absent, never stop
+on exit), the native macOS menu bar with standard structure and accelerators,
+window materials (Mica / sidebar vibrancy), the capability manifest, and the
+app icon source. **Building it requires the Rust toolchain and, on Windows,
+the MSVC C++ build tools; neither is installed on the development machine.**
+Nothing in the shell has been compiled or run, so treat it as unreviewed code.
+
+**Blocked on that toolchain**: cold-launch timing, the per-platform QA pass,
+and per-OS installers. macOS verification additionally needs a Mac.
+
+**Packaging gap**: the shell launches the engine with `node`, so a produced
+installer would still assume Node on the user's machine — which the
+"non-developer" criterion forbids. Resolving it (a Node single-executable
+sidecar, or an equivalent) is tracked in `backlog.md`.
 
 ---
 
