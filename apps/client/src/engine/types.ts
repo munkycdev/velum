@@ -104,7 +104,14 @@ export interface Diagnostics {
     pack: { name: string; version: string };
     user: { name: string; email: string } | null;
   };
-  provider: { provider: string; model: string | null } | null;
+  provider: {
+    provider: string;
+    model: string | null;
+    ready: boolean;
+    claudeCodePath: string | null;
+    claudeCodeSource: string | null;
+    help: string | null;
+  } | null;
   counts: {
     sources: number;
     pages: number;

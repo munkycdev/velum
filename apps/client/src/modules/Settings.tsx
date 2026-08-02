@@ -56,9 +56,22 @@ export function Settings(): JSX.Element {
               value={
                 data.provider === null
                   ? 'none configured — ingest jobs will queue'
-                  : `${data.provider.provider}${data.provider.model === null ? '' : ` · ${data.provider.model}`}`
+                  : `${data.provider.provider}${data.provider.model === null ? '' : ` · ${data.provider.model}`}${
+                      data.provider.ready ? '' : ' — not ready'
+                    }`
               }
             />
+            {data.provider !== null && data.provider.ready && (
+              <Row
+                label="Claude Code"
+                value={`${data.provider.claudeCodePath ?? ''} (${data.provider.claudeCodeSource ?? ''})`}
+              />
+            )}
+            {data.provider?.help != null && (
+              <p className="badge badge--warn" style={{ lineHeight: 'var(--leading-normal)' }}>
+                {data.provider.help}
+              </p>
+            )}
           </div>
         </section>
 

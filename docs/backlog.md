@@ -15,37 +15,57 @@ Rules:
 
 ## Open
 
+### Measure time-to-interactive from inside the app
+
+`PlatformQA.md` check 1 (cold launch under one second) cannot be settled with
+the current method: external `Get-NetTCPConnection` polling costs ~300 ms per
+call and misses short-lived connections, and measurements ranged from 0.7 s
+to 3.5 s depending on how warm WebView2 was.
+
+Have the frontend record when it first renders usable content and expose it —
+a timestamp on the diagnostics endpoint, or a line on stderr from the shell.
+Then the criterion can be judged against the thing it is actually about
+rather than a proxy. Until then the check stays open.
+
 ### The packaged client still assumes Node on the user's machine
 
-The Tauri shell starts the engine with `node engine/cli/index.js`
-(`apps/client/src-tauri/src/engine.rs`, `spawn_engine`). That is fine for
-development and wrong for the Stage 3 exit criterion "a non-developer could
-install and use journal → review → wiki end to end" — a non-developer has no
-Node, and the app would fail at first launch with nothing to act on.
+*Resolved 2026-08-01.* The app ships a private copy of the Node runtime
+(`velum-engine`) beside an esbuild bundle, and the shell spawns that rather
+than anything on PATH. Verified with `node` removed from PATH: `node
+--version` exits 1 while the packaged app still starts its engine and serves.
 
-Options, roughly in order of preference: build the engine into a Node
-single-executable application and ship it as a Tauri sidecar; bundle a
-private Node runtime in the app; or port the engine's entry point to a
-compiled binary. Whichever is chosen must also carry `better-sqlite3`'s
-native binding for each target platform.
-
-`apps/client/scripts/bundle-engine.mjs` now installs the engine's production
-dependencies into the staged tree, so the bundled engine does start — but it
-starts by invoking whatever `node` happens to be on PATH. Until that is
-removed, the produced installers are developer-only.
+Node's Single Executable Application was tried first and rejected: inside a
+SEA, `require()` resolves built-in modules only, so better-sqlite3's native
+binding cannot be loaded. Two files that work beat one file that does not.
 
 ### The bundled engine payload is 320 MB
 
-Measured on 2026-08-01: `velum.exe` is 4.2 MB — Tauri delivering exactly what
-`TechnicalDesign.md` promises — but the staged engine tree is 320.7 MB,
-producing a 69 MB NSIS installer and a 105.6 MB MSI. Nearly all of it is
-`node_modules` installed verbatim by `bundle-engine.mjs`.
+*Resolved 2026-08-01.* Now 95.3 MB, of which 87 MB is the Node runtime
+itself; the engine is a 1.8 MB esbuild bundle plus a 1.9 MB SQLite binding.
+Installers went from 105.6 MB MSI / 69 MB NSIS to **37.3 MB / 25.2 MB**.
 
-Bundle the engine with esbuild into a single file and ship only that plus
-`better-sqlite3`'s `.node` binding, rather than the dependency tree. This
-pairs naturally with the Node-runtime work above — both are about turning the
-engine into one shippable artifact — and it will also cut first-launch time,
-which today is dominated by scanning and paging a large unsigned payload.
+Two decisions did the work. Every pure-JS dependency collapses into the
+bundle instead of shipping `node_modules`, and only the single native
+prebuild for the target platform ships rather than all eight. Separately, the
+Claude Code executable the Agent SDK can bundle (253 MB — four fifths of the
+old payload) is no longer shipped at all: it is part of the provider seam, so
+the engine drives the user's own installation. See below.
+
+### AI ingest requires a separately installed Claude Code
+
+By design, but it is a real setup step and should be documented wherever
+installation is. The engine finds the executable via `VELUM_CLAUDE_PATH`,
+then PATH, then the usual install locations
+(`apps/engine/src/ingest/claude-code.ts`). When it is absent, ingest jobs
+stay queued on the durable queue and Settings shows what to install —
+nothing is lost, and the wiki keeps working.
+
+Worth revisiting if Velum ever wants a zero-setup install: an ingest planner
+built directly on the Anthropic API rather than the Agent SDK would need no
+external executable, at the cost of reimplementing the agentic file-reading
+loop the SDK provides. `TechnicalDesign.md` chose the Agent SDK deliberately;
+this is the packaging cost of that choice, now made visible rather than
+absorbed silently.
 
 ### Vendor Public Sans with the client
 

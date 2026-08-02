@@ -141,8 +141,12 @@ engine.
   lifecycle checks pass on Windows. Everything needing visual or tactile
   judgment, and all of macOS, is open.
 - A non-developer could install and use journal → review → wiki end to end —
-  **not yet.** Windows installers build (MSI and NSIS), but the app invokes
-  whatever `node` is on PATH, which a non-developer does not have.
+  **close on Windows.** The app ships its own Node runtime and no longer
+  needs anything preinstalled: verified with `node` absent from PATH.
+  Installers are 25.2 MB (NSIS) and 37.3 MB (MSI). The remaining setup step
+  is AI ingest, which drives the user's own Claude Code installation; without
+  it capture, browsing, review, and lint all work and sources queue.
+  Installing from the installer itself is still unrun.
 
 ### Status
 
@@ -169,10 +173,11 @@ tree, and the look of the window materials. The macOS half is entirely
 unrun, including the native menu bar (which is macOS-only code, so it has
 never been compiled): no Mac available.
 
-**Two packaging blockers**, both in `backlog.md`: the app depends on a `node`
-on the user's PATH, and the bundled engine payload is 320 MB against a 4.2 MB
-shell. Both must be resolved before the "non-developer" criterion can be met,
-and the second is also what makes first launch slow.
+**Packaging** (both former blockers resolved — see `backlog.md`): the engine
+ships as a 1.8 MB esbuild bundle beside a private Node runtime, so nothing
+depends on the user's PATH, and the payload fell from 320.7 MB to 95.3 MB.
+The Claude Code executable is deliberately not bundled; it belongs to the
+provider seam, and the engine drives an installed one.
 
 ---
 

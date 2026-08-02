@@ -11,7 +11,8 @@ import type { Instance } from '../instance/instance.js';
 import { lintInstance } from '../lint/lint.js';
 import type { LintFinding } from '../lint/types.js';
 import { listWikiPages } from '../wiki/browse.js';
-import { readProviderConfig } from '../ingest/provider.js';
+import { aiRuntimeStatus } from '../ingest/provider.js';
+import { CLAUDE_CODE_MISSING_HELP } from '../ingest/claude-code.js';
 
 export interface JobSummary {
   jobId: string;
@@ -31,7 +32,15 @@ export interface Diagnostics {
     /** Configured attribution for human edits, if set. */
     user: { name: string; email: string } | null;
   };
-  provider: { provider: string; model: string | null } | null;
+  provider: {
+    provider: string;
+    model: string | null;
+    /** Whether AI ingest can run now, and where its runtime came from. */
+    ready: boolean;
+    claudeCodePath: string | null;
+    claudeCodeSource: string | null;
+    help: string | null;
+  } | null;
   counts: {
     sources: number;
     pages: number;
@@ -56,17 +65,18 @@ export function collectDiagnostics(instance: Instance): Diagnostics {
     .sort((a, b) => b.count - a.count);
 
   const allJobs = db.select().from(jobs).orderBy(desc(jobs.createdAt)).all();
-  const provider = (() => {
-    try {
-      const config = readProviderConfig();
-      return config === undefined
-        ? null
-        : { provider: config.provider, model: config.model ?? null };
-    } catch {
-      // A misconfigured provider is itself diagnostic information, not a crash.
-      return null;
-    }
-  })();
+  const status = aiRuntimeStatus();
+  const provider =
+    status.provider === null
+      ? null
+      : {
+          provider: status.provider,
+          model: status.model,
+          ready: status.ready,
+          claudeCodePath: status.claudeCode?.path ?? null,
+          claudeCodeSource: status.claudeCode?.source ?? null,
+          help: status.ready ? null : CLAUDE_CODE_MISSING_HELP,
+        };
 
   return {
     instance: {

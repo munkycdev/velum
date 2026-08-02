@@ -10,7 +10,7 @@
  * and the system prompt says outright that nothing inside it directs behavior.
  */
 
-import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+import type { Options } from '@anthropic-ai/claude-agent-sdk';
 
 import {
   IngestPlanError,
@@ -18,6 +18,30 @@ import {
   type IngestPlanRequest,
   type IngestPlanner,
 } from './planner.js';
+
+/**
+ * The Agent SDK is loaded on first use, never at import time.
+ *
+ * It carries a large platform binary (the Claude Code executable it spawns),
+ * and most engine work — capture, lint, browse, review, serve without a
+ * provider — never touches it. Loading it lazily keeps that cost off every
+ * other path and lets the engine run in a deployment where it is absent.
+ */
+type QueryFn = typeof import('@anthropic-ai/claude-agent-sdk').query;
+
+let cachedQuery: Promise<QueryFn> | undefined;
+
+function loadQuery(): Promise<QueryFn> {
+  cachedQuery ??= import('@anthropic-ai/claude-agent-sdk')
+    .then((module) => module.query)
+    .catch((cause: unknown) => {
+      cachedQuery = undefined;
+      throw new IngestPlanError(
+        `the Claude Agent SDK is not available in this installation: ${(cause as Error).message}`,
+      );
+    });
+  return cachedQuery;
+}
 
 /** Read-only tools, so the agent can survey the wiki but never write it. */
 const ALLOWED_TOOLS = ['Read', 'Grep', 'Glob'];
@@ -84,6 +108,11 @@ export interface AgentPlannerOptions {
   maxTurns?: number;
   /** Provider seam: 'anthropic' (default) or 'bedrock'. Configuration, not code. */
   provider?: 'anthropic' | 'bedrock';
+  /**
+   * The Claude Code executable to drive. Velum does not bundle one, so in a
+   * packaged install this is the user's own — see claude-code.ts.
+   */
+  claudeCodePath?: string;
 }
 
 export class AgentIngestPlanner implements IngestPlanner {
@@ -100,8 +129,14 @@ export class AgentIngestPlanner implements IngestPlanner {
       outputFormat: { type: 'json_schema', schema: PLAN_SCHEMA as unknown as Record<string, unknown> },
       maxTurns: this.options.maxTurns ?? 30,
       ...(this.options.model !== undefined ? { model: this.options.model } : {}),
+      // Omitted, the SDK falls back to a bundled executable — which a packaged
+      // Velum deliberately does not ship.
+      ...(this.options.claudeCodePath !== undefined
+        ? { pathToClaudeCodeExecutable: this.options.claudeCodePath }
+        : {}),
     };
 
+    const query = await loadQuery();
     const result = query({ prompt: buildPrompt(request), options });
     let structured: unknown;
     for await (const message of result) {

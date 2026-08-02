@@ -19,19 +19,30 @@ still open. macOS is entirely unrun — no Mac available.
 
 | # | Result |
 |---|---|
-| 1 | **Nuanced.** Warm launch: 66–68 ms to window, **691–859 ms to interactive** (frontend loaded and talking to the engine). First launch of a freshly built binary: 614 ms / **2.0–2.5 s** — dominated by Defender scanning an unsigned new executable and a cold page cache. Under the one-second bar in normal use; over it on a true first run. Re-measure after code signing. |
+| 1 | **Not established.** The window appears in **57–82 ms** warm (254–615 ms on a first run). Time to *interactive* measured between **0.7 s and 3.5 s** across the session, and the spread tracks how warm WebView2 was rather than anything in the build — so no honest sub-second claim can be made yet. Needs in-app instrumentation (see below), not external polling. |
 | 3 | **Pass.** With no engine running, the shell spawned the bundled engine and reached health on its own. |
 | 4 | **Pass.** With an engine already listening, the shell attached to it; no second engine was started. |
 | 5 | **Pass.** Closing the client left the engine serving. |
+| — | **Pass (new).** With `node` removed from PATH — verified absent, `node --version` exits 1 — the packaged app still started its engine and served. The runtime is the app's own. |
 
-Measured with the release build; "interactive" is the first established
+Measured with the release build. "Interactive" is the first established
 connection from the webview to the engine, which requires the frontend to
-have loaded, mounted, and issued a request. Window-handle creation alone is
-not interactivity and was not used as the number.
+have loaded, mounted, and issued a request; window-handle creation alone is
+not interactivity and was never used as the number.
 
-Payload for context: `velum.exe` is 4.2 MB, but the bundled engine tree is
-320.7 MB, giving a 69 MB NSIS installer and a 105.6 MB MSI. See
-`backlog.md` — that payload wants trimming before this ships to anyone.
+**The measurement method is the limiting factor.** Polling
+`Get-NetTCPConnection` costs ~300 ms per call, so it cannot resolve a
+sub-second event, and short-lived HTTP connections can be missed between
+polls. Before claiming this criterion either way, have the frontend record
+its own ready timestamp and expose it — that measures the thing the
+criterion is actually about.
+
+Engine startup on its own is **699 ms** from spawn to serving, which is the
+floor the client inherits on a genuine cold start.
+
+Payload for context: `velum.exe` 4.5 MB, bundled engine 95.3 MB (87 MB of
+which is the private Node runtime), giving a **25.2 MB NSIS installer and a
+37.3 MB MSI**.
 
 ## Launch and lifecycle
 

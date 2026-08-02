@@ -15,6 +15,12 @@ use serde::Serialize;
 /// started by the service registration rather than by us, is discoverable.
 pub const ENGINE_PORT: u16 = 4317;
 
+/// The private Node runtime shipped beside the engine bundle.
+#[cfg(target_os = "windows")]
+const RUNTIME_NAME: &str = "velum-engine.exe";
+#[cfg(not(target_os = "windows"))]
+const RUNTIME_NAME: &str = "velum-engine";
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineConnection {
@@ -108,18 +114,28 @@ pub fn ensure_running() -> Result<EngineConnection, EngineError> {
 }
 
 /// Start the bundled engine detached, so it outlives this window.
+///
+/// The runtime is ours: a private copy of Node shipped in the bundle, not
+/// whatever `node` happens to be on the user's PATH — a packaged Velum must
+/// work on a machine that has never had Node installed.
 fn spawn_engine(instance: &Path) -> Result<(), EngineError> {
-    let engine = engine_entrypoint().ok_or_else(|| {
+    let engine = engine_dir().ok_or_else(|| {
         EngineError::Spawn("the bundled engine was not found next to the app".to_string())
     })?;
 
-    let mut command = Command::new("node");
+    let mut command = Command::new(engine.join(RUNTIME_NAME));
     command
-        .arg(engine)
+        .arg(engine.join("engine.cjs"))
         .arg("serve")
         .arg(instance)
         .arg("--port")
         .arg(ENGINE_PORT.to_string())
+        // A bundled engine cannot find these by walking a package tree.
+        .env("VELUM_MIGRATIONS", engine.join("migrations"))
+        .env("VELUM_SQLITE_BINDING", engine.join("better_sqlite3.node"))
+        // The Agent SDK's JavaScript ships here; the Claude Code executable it
+        // drives is the user's own (see src/ingest/claude-code.ts).
+        .env("NODE_PATH", engine.join("agent-sdk").join("node_modules"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -138,17 +154,17 @@ fn spawn_engine(instance: &Path) -> Result<(), EngineError> {
         .map_err(|error| EngineError::Spawn(error.to_string()))
 }
 
-/// The engine ships inside the app bundle as `engine/cli/index.js`.
-fn engine_entrypoint() -> Option<PathBuf> {
+/// The bundled engine directory, wherever this platform puts resources.
+fn engine_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
     for candidate in [
-        dir.join("engine/cli/index.js"),
-        dir.join("resources/engine/cli/index.js"),
+        dir.join("engine"),
+        dir.join("resources").join("engine"),
         // macOS bundle layout: Velum.app/Contents/Resources/engine
-        dir.join("../Resources/engine/cli/index.js"),
+        dir.join("..").join("Resources").join("engine"),
     ] {
-        if candidate.exists() {
+        if candidate.join("engine.cjs").exists() {
             return Some(candidate);
         }
     }

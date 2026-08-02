@@ -9,6 +9,7 @@
  */
 
 import { AgentIngestPlanner } from './agent-planner.js';
+import { findClaudeCode, type ClaudeCodeLocation } from './claude-code.js';
 import type { IngestPlanner } from './planner.js';
 
 export const PROVIDERS = ['anthropic', 'bedrock'] as const;
@@ -49,14 +50,53 @@ export function readProviderConfig(
   return { provider, ...(model !== undefined ? { model } : {}) };
 }
 
-export function createPlanner(config: ProviderConfig): IngestPlanner {
+export function createPlanner(
+  config: ProviderConfig,
+  env: NodeJS.ProcessEnv = process.env,
+): IngestPlanner {
   if (config.provider === 'bedrock') {
     process.env['CLAUDE_CODE_USE_BEDROCK'] = '1';
   }
+  const claudeCode = findClaudeCode(env);
   return new AgentIngestPlanner({
     provider: config.provider,
     ...(config.model !== undefined ? { model: config.model } : {}),
+    ...(claudeCode !== undefined ? { claudeCodePath: claudeCode.path } : {}),
   });
+}
+
+export interface AiRuntimeStatus {
+  provider: ProviderId | null;
+  model: string | null;
+  /** Where the Claude Code executable was found, if at all. */
+  claudeCode: ClaudeCodeLocation | null;
+  /** True when ingest can actually run right now. */
+  ready: boolean;
+}
+
+/**
+ * What the engine can honestly say about AI ingest, for diagnostics. A
+ * missing executable is reported, never guessed around: sources stay queued
+ * and the user is told what to install.
+ */
+export function aiRuntimeStatus(env: NodeJS.ProcessEnv = process.env): AiRuntimeStatus {
+  let config: ProviderConfig | undefined;
+  try {
+    config = readProviderConfig(env);
+  } catch {
+    // A misconfigured provider is itself diagnostic information.
+    config = undefined;
+  }
+  if (config === undefined) {
+    return { provider: null, model: null, claudeCode: null, ready: false };
+  }
+  const claudeCode = findClaudeCode(env) ?? null;
+  return {
+    provider: config.provider,
+    model: config.model ?? null,
+    claudeCode,
+    ready: claudeCode !== null,
+  };
 }
 
 /** Convenience for the CLI: undefined when AI is deliberately disabled. */
