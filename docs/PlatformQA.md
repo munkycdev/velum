@@ -10,6 +10,29 @@ app.
 Record a run by copying the table and noting the build, the OS versions, and
 who ran it.
 
+## Recorded results
+
+### 2026-08-01 — Velum 0.1.0, Windows 11 26200 (WebView2 150.0.4078.105)
+
+Automated portions only; every check needing visual or tactile judgment is
+still open. macOS is entirely unrun — no Mac available.
+
+| # | Result |
+|---|---|
+| 1 | **Nuanced.** Warm launch: 66–68 ms to window, **691–859 ms to interactive** (frontend loaded and talking to the engine). First launch of a freshly built binary: 614 ms / **2.0–2.5 s** — dominated by Defender scanning an unsigned new executable and a cold page cache. Under the one-second bar in normal use; over it on a true first run. Re-measure after code signing. |
+| 3 | **Pass.** With no engine running, the shell spawned the bundled engine and reached health on its own. |
+| 4 | **Pass.** With an engine already listening, the shell attached to it; no second engine was started. |
+| 5 | **Pass.** Closing the client left the engine serving. |
+
+Measured with the release build; "interactive" is the first established
+connection from the webview to the engine, which requires the frontend to
+have loaded, mounted, and issued a request. Window-handle creation alone is
+not interactivity and was not used as the number.
+
+Payload for context: `velum.exe` is 4.2 MB, but the bundled engine tree is
+320.7 MB, giving a 69 MB NSIS installer and a 105.6 MB MSI. See
+`backlog.md` — that payload wants trimming before this ships to anyone.
+
 ## Launch and lifecycle
 
 | # | Check | Windows | macOS |

@@ -27,11 +27,25 @@ Options, roughly in order of preference: build the engine into a Node
 single-executable application and ship it as a Tauri sidecar; bundle a
 private Node runtime in the app; or port the engine's entry point to a
 compiled binary. Whichever is chosen must also carry `better-sqlite3`'s
-native binding for each target platform, which is why
-`apps/client/scripts/bundle-engine.mjs` currently prints a warning rather
-than solving it.
+native binding for each target platform.
 
-Until this is resolved the produced installers are developer-only.
+`apps/client/scripts/bundle-engine.mjs` now installs the engine's production
+dependencies into the staged tree, so the bundled engine does start — but it
+starts by invoking whatever `node` happens to be on PATH. Until that is
+removed, the produced installers are developer-only.
+
+### The bundled engine payload is 320 MB
+
+Measured on 2026-08-01: `velum.exe` is 4.2 MB — Tauri delivering exactly what
+`TechnicalDesign.md` promises — but the staged engine tree is 320.7 MB,
+producing a 69 MB NSIS installer and a 105.6 MB MSI. Nearly all of it is
+`node_modules` installed verbatim by `bundle-engine.mjs`.
+
+Bundle the engine with esbuild into a single file and ship only that plus
+`better-sqlite3`'s `.node` binding, rather than the dependency tree. This
+pairs naturally with the Node-runtime work above — both are about turning the
+engine into one shippable artifact — and it will also cut first-launch time,
+which today is dominated by scanning and paging a large unsigned payload.
 
 ### Vendor Public Sans with the client
 

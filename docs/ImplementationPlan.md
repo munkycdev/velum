@@ -132,17 +132,21 @@ engine.
 - Per-OS installers with engine + service registration
 
 ### Exit Criteria
-- Cold launch to interactive under one second on both OSes — **unverified**
-- The per-platform QA checklist (scrolling, context menus, drag-drop, IME,
-  accessibility tree) passes on both webviews — **unverified**; the checklist
-  itself is written (`PlatformQA.md`, 36 checks)
+- Cold launch to interactive under one second on both OSes — **Windows:
+  partially met.** Warm launch reaches interactive in 691–859 ms; the first
+  launch of a freshly built, unsigned binary takes 2.0–2.5 s. **macOS:
+  unverified.** Numbers and method in `PlatformQA.md`.
+- The per-platform QA checklist passes on both webviews — **partially.** The
+  checklist exists (`PlatformQA.md`, 36 checks); the four automatable
+  lifecycle checks pass on Windows. Everything needing visual or tactile
+  judgment, and all of macOS, is open.
 - A non-developer could install and use journal → review → wiki end to end —
-  **not yet**; see the packaging gap below
+  **not yet.** Windows installers build (MSI and NSIS), but the app invokes
+  whatever `node` is on PATH, which a non-developer does not have.
 
 ### Status
 
-**Done and verified** (against a live engine in a real browser, not only in
-tests):
+**Done and verified** (against a live engine, not only in tests):
 - Client-facing engine API: wiki browsing, citation drill-down to sources
   with cited-by back-links, page history from git, diagnostics, and an SSE
   event stream. Live updates read the event log, so a change made by the CLI
@@ -153,22 +157,22 @@ tests):
   platform's own modifier.
 - Journal capture round-trips through the UI; the review queue renders a real
   low-confidence proposal with diffs and decides it.
+- The Tauri shell **compiles, launches, and supervises the engine**: it
+  starts the bundled engine when none is running, attaches to one that is
+  already listening, and leaves it running when the client closes — the
+  behavior MCP proxies and scheduled jobs depend on. Windows installers
+  (MSI, NSIS) build from `pnpm tauri build`.
 
-**Written but not compiled**: the Tauri v2 shell — `tauri.conf.json`, the Rust
-entry point, engine lifecycle supervision (check, start if absent, never stop
-on exit), the native macOS menu bar with standard structure and accelerators,
-window materials (Mica / sidebar vibrancy), the capability manifest, and the
-app icon source. **Building it requires the Rust toolchain and, on Windows,
-the MSVC C++ build tools; neither is installed on the development machine.**
-Nothing in the shell has been compiled or run, so treat it as unreviewed code.
+**Not verified**: everything requiring human judgment on a running app —
+scrolling feel, context menus, IME composition, drag-drop, the accessibility
+tree, and the look of the window materials. The macOS half is entirely
+unrun, including the native menu bar (which is macOS-only code, so it has
+never been compiled): no Mac available.
 
-**Blocked on that toolchain**: cold-launch timing, the per-platform QA pass,
-and per-OS installers. macOS verification additionally needs a Mac.
-
-**Packaging gap**: the shell launches the engine with `node`, so a produced
-installer would still assume Node on the user's machine — which the
-"non-developer" criterion forbids. Resolving it (a Node single-executable
-sidecar, or an equivalent) is tracked in `backlog.md`.
+**Two packaging blockers**, both in `backlog.md`: the app depends on a `node`
+on the user's PATH, and the bundled engine payload is 320 MB against a 4.2 MB
+shell. Both must be resolved before the "non-developer" criterion can be met,
+and the second is also what makes first launch slow.
 
 ---
 

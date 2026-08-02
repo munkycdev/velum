@@ -9,21 +9,48 @@ mod engine;
 #[cfg(target_os = "macos")]
 mod menu;
 
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 
 use engine::EngineConnection;
 use tauri::{Manager, WebviewWindow};
 
+/// How long the frontend's request waits for a still-starting engine.
+const CONNECTION_WAIT: Duration = Duration::from_secs(30);
+
 /// The engine check runs at launch (TechnicalDesign.md: "The client checks
-/// engine health at launch and starts or repairs it if needed"), and its
-/// outcome is held here for the frontend to collect. Doing it at launch
-/// rather than on first request means a failure is visible immediately, and
-/// the engine is warming while the webview is still loading.
-struct EngineState(Mutex<Result<EngineConnection, String>>);
+/// engine health at launch and starts or repairs it if needed") but on a
+/// worker thread, never on the path to showing the window: a cold start that
+/// has to spawn the engine must not delay first paint. The window comes up
+/// immediately and the frontend collects the outcome when it is ready.
+#[derive(Default)]
+struct EngineState {
+    outcome: Mutex<Option<Result<EngineConnection, String>>>,
+    resolved: Condvar,
+}
+
+impl EngineState {
+    fn set(&self, outcome: Result<EngineConnection, String>) {
+        *self.outcome.lock().expect("engine state not poisoned") = Some(outcome);
+        self.resolved.notify_all();
+    }
+
+    fn get(&self) -> Result<EngineConnection, String> {
+        let guard = self.outcome.lock().expect("engine state not poisoned");
+        let (guard, timeout) = self
+            .resolved
+            .wait_timeout_while(guard, CONNECTION_WAIT, |outcome| outcome.is_none())
+            .expect("engine state not poisoned");
+        if timeout.timed_out() {
+            return Err("the engine is still starting".to_string());
+        }
+        guard.clone().expect("resolved outcome present")
+    }
+}
 
 #[tauri::command]
 fn engine_connection(state: tauri::State<'_, EngineState>) -> Result<EngineConnection, String> {
-    state.0.lock().expect("engine state not poisoned").clone()
+    state.get()
 }
 
 /// Materials, used sparingly and consistent with the paper-like identity:
@@ -55,12 +82,16 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![engine_connection])
         .setup(|app| {
-            let connection = engine::ensure_running().map_err(|error| error.to_string());
-            match &connection {
-                Ok(found) => eprintln!("[velum] engine ready at {}", found.base_url),
-                Err(message) => eprintln!("[velum] engine unavailable: {message}"),
-            }
-            app.manage(EngineState(Mutex::new(connection)));
+            app.manage(EngineState::default());
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let connection = engine::ensure_running().map_err(|error| error.to_string());
+                match &connection {
+                    Ok(found) => eprintln!("[velum] engine ready at {}", found.base_url),
+                    Err(message) => eprintln!("[velum] engine unavailable: {message}"),
+                }
+                handle.state::<EngineState>().set(connection);
+            });
 
             #[cfg(target_os = "macos")]
             app.set_menu(menu::build(app.handle())?)?;
