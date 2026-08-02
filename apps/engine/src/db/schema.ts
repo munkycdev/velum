@@ -29,6 +29,12 @@ export const sources = sqliteTable('sources', {
   /** Path relative to the wiki root for file-backed sources; sqlite refs later. */
   contentLocation: text('content_location').notNull(),
   externalReference: text('external_reference'),
+  /**
+   * Optional sensitivity class carried by the source (validated against the
+   * schema pack at registration). The column is generic; the values are pack
+   * vocabulary — e.g. imports assign classes by path mapping.
+   */
+  sensitivity: text('sensitivity'),
   capturedAt: text('captured_at').notNull(),
 });
 

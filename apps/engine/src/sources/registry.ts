@@ -41,6 +41,8 @@ export interface RegisterSourceInput {
   windowStart?: string;
   windowEnd?: string;
   externalReference?: string;
+  /** Must be one of the schema pack's declared sensitivity classes. */
+  sensitivity?: string;
 }
 
 export interface RegisteredSource {
@@ -71,6 +73,14 @@ export async function registerSource(
   if (!isAcquisitionKind(acquisitionKind)) {
     throw new SourceRegistrationError(
       `unknown acquisition kind: ${String(acquisitionKind)}`,
+    );
+  }
+  if (
+    input.sensitivity !== undefined &&
+    !instance.pack.sensitivity.classes.includes(input.sensitivity)
+  ) {
+    throw new SourceRegistrationError(
+      `sensitivity ${JSON.stringify(input.sensitivity)} is not declared by schema pack "${instance.pack.name}"`,
     );
   }
   // Throws CitationSyntaxError on malformed refs — fail loudly, before disk.
@@ -121,6 +131,7 @@ export async function registerSource(
       windowEnd: input.windowEnd ?? null,
       contentLocation,
       externalReference: input.externalReference ?? null,
+      sensitivity: input.sensitivity ?? null,
       capturedAt,
     })
     .run();

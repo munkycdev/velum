@@ -14,6 +14,7 @@ import { initInstance, openInstance } from '../instance/instance.js';
 import { captureJournal } from '../journal/capture.js';
 import { formatFindings, lintInstance } from '../lint/lint.js';
 import { startEngine } from '../runtime.js';
+import { importDirectory, type SensitivityRule } from '../sources/import.js';
 import { registerSource } from '../sources/registry.js';
 
 const program = new Command();
@@ -107,6 +108,47 @@ program
       instance.close();
     }
   });
+
+program
+  .command('import')
+  .description('register a directory tree as imported sources and bootstrap ingest')
+  .argument('<dir>', 'instance directory')
+  .requiredOption('--from <path>', 'directory tree to import')
+  .option('--namespace <name>', 'source ref namespace (default: imported)')
+  .option(
+    '--sensitivity <rule>',
+    'path prefix to sensitivity class, e.g. "private/=private" (repeatable)',
+    (value: string, previous: SensitivityRule[]) => {
+      const split = value.lastIndexOf('=');
+      if (split <= 0) {
+        throw new Error(`--sensitivity expects "<path-prefix>=<class>", got: ${value}`);
+      }
+      return [
+        ...previous,
+        { pathPrefix: value.slice(0, split), sensitivity: value.slice(split + 1) },
+      ];
+    },
+    [] as SensitivityRule[],
+  )
+  .action(
+    async (
+      dir: string,
+      options: { from: string; namespace?: string; sensitivity: SensitivityRule[] },
+    ) => {
+      const instance = openInstance(dir);
+      try {
+        const result = await importDirectory(instance, options.from, {
+          ...(options.namespace !== undefined ? { namespace: options.namespace } : {}),
+          sensitivityRules: options.sensitivity,
+        });
+        console.log(
+          `imported ${result.imported.length} file(s), skipped ${result.skipped.length} already registered`,
+        );
+      } finally {
+        instance.close();
+      }
+    },
+  );
 
 const source = program.command('source').description('source registry operations');
 
