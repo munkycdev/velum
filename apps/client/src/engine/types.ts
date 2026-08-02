@@ -135,6 +135,42 @@ export interface Diagnostics {
   }>;
 }
 
+export interface ConversationSummary {
+  conversationId: string;
+  title: string | null;
+  createdAt: string;
+  lastMessageAt: string;
+  promotedSourceId: string | null;
+  promotedAt: string | null;
+}
+
+export interface ChatMessage {
+  messageId: string;
+  conversationId: string;
+  sequence: number;
+  role: 'user' | 'assistant';
+  content: string;
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  /** JSON array of wiki page paths this reply was grounded in. */
+  groundedIn: string | null;
+  createdAt: string;
+}
+
+export interface ConversationDetail {
+  conversation: ConversationSummary;
+  messages: ChatMessage[];
+  summary: { summaryId: string; version: number; content: string; model: string } | null;
+}
+
+export interface SendMessageResult {
+  userMessage: ChatMessage;
+  reply: ChatMessage;
+  groundedIn: string[];
+  refusal: { category: string | null; explanation: string | null } | null;
+}
+
 export interface EngineEvent {
   seq: number;
   eventId: string;

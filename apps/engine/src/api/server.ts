@@ -12,6 +12,17 @@ import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 
 import { jobs } from '../db/schema.js';
+import { sendMessage } from '../chat/chat.js';
+import type { CompletionProvider } from '../chat/completion.js';
+import {
+  ConversationError,
+  createConversation,
+  currentSummary,
+  getConversation,
+  listConversations,
+  listMessages,
+} from '../chat/conversations.js';
+import { PromotionError, promoteConversation } from '../chat/promote.js';
 import type { Instance } from '../instance/instance.js';
 import {
   captureJournal,
@@ -57,7 +68,12 @@ export function isAllowedOrigin(origin: string): boolean {
   return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
 }
 
-export function createApi(instance: Instance, authToken: string): Hono {
+export function createApi(
+  instance: Instance,
+  authToken: string,
+  /** Omitted when no AI provider is configured; chat then answers 503. */
+  chatProvider?: CompletionProvider,
+): Hono {
   const app = new Hono();
 
   app.use('*', async (c, next) => {
@@ -123,6 +139,86 @@ export function createApi(instance: Instance, authToken: string): Hono {
       return c.json({ error: 'limit must be between 1 and 500' }, 400);
     }
     return c.json({ entries: listJournalEntries(instance, limit) });
+  });
+
+  // --------------------------------------------------------- conversations
+
+  app.get('/conversations', (c) =>
+    c.json({ conversations: listConversations(instance) }),
+  );
+
+  app.post('/conversations', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { title?: string };
+    return c.json(
+      createConversation(instance, typeof body.title === 'string' ? body.title : undefined),
+      201,
+    );
+  });
+
+  const conversationError = (c: Context, error: unknown) => {
+    if (error instanceof ConversationError) {
+      return c.json({ error: error.message }, error.code === 'not_found' ? 404 : 400);
+    }
+    throw error;
+  };
+
+  app.get('/conversations/:id', (c) => {
+    const id = c.req.param('id') ?? '';
+    try {
+      return c.json({
+        conversation: getConversation(instance, id),
+        messages: listMessages(instance, id),
+        summary: currentSummary(instance, id) ?? null,
+      });
+    } catch (error) {
+      return conversationError(c, error);
+    }
+  });
+
+  app.post('/conversations/:id/messages', async (c) => {
+    if (chatProvider === undefined) {
+      return c.json(
+        { error: 'no AI provider is configured, so the partner cannot answer' },
+        503,
+      );
+    }
+    let body: { content?: string };
+    try {
+      body = (await c.req.json()) as typeof body;
+    } catch {
+      return c.json({ error: 'body must be JSON' }, 400);
+    }
+    if (typeof body.content !== 'string' || body.content.trim().length === 0) {
+      return c.json({ error: '"content" (non-empty string) is required' }, 400);
+    }
+    try {
+      const result = await sendMessage(
+        instance,
+        chatProvider,
+        c.req.param('id') ?? '',
+        body.content,
+      );
+      return c.json(
+        {
+          userMessage: result.userMessage,
+          reply: result.reply.message,
+          groundedIn: result.reply.context.groundedIn,
+          refusal: result.reply.refusal ?? null,
+        },
+        201,
+      );
+    } catch (error) {
+      return conversationError(c, error);
+    }
+  });
+
+  app.post('/conversations/:id/promote', async (c) => {
+    try {
+      return c.json(await promoteConversation(instance, c.req.param('id') ?? ''));
+    } catch (error) {
+      if (error instanceof PromotionError) return c.json({ error: error.message }, 409);
+      return conversationError(c, error);
+    }
   });
 
   // ------------------------------------------------------------------ wiki
@@ -257,10 +353,10 @@ export interface RunningServer {
 
 export function startServer(
   instance: Instance,
-  options: { port?: number } = {},
+  options: { port?: number; chatProvider?: CompletionProvider } = {},
 ): Promise<RunningServer> {
   const authToken = loadOrCreateAuthToken(instance.dir);
-  const app = createApi(instance, authToken);
+  const app = createApi(instance, authToken, options.chatProvider);
   return new Promise((resolve) => {
     const server: ServerType = serve(
       { fetch: app.fetch, port: options.port ?? 0, hostname: '127.0.0.1' },

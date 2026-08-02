@@ -19,6 +19,8 @@ export interface EnqueueOptions {
   /** At most one pending job per (type, dedupeKey). */
   dedupeKey?: string;
   maxRetries?: number;
+  /** ISO time before which the job must not run — the debounce mechanism. */
+  notBefore?: string;
 }
 
 export interface EnqueueResult {
@@ -43,6 +45,7 @@ export function enqueueJob(
         payload: JSON.stringify(payload ?? {}),
         dedupeKey: options.dedupeKey ?? null,
         maxRetries: options.maxRetries ?? 3,
+        nextRunAt: options.notBefore ?? null,
         createdAt: now,
         updatedAt: now,
       })

@@ -19,7 +19,12 @@ function groupBySection(pages: PageSummary[]): Array<[string, PageSummary[]]> {
   return [...groups].sort(([a], [b]) => a.localeCompare(b));
 }
 
-export function Wiki(): JSX.Element {
+export interface WikiProps {
+  /** A page name (not path) to open, e.g. from a citation in chat. */
+  initialPageName?: string;
+}
+
+export function Wiki({ initialPageName }: WikiProps = {}): JSX.Element {
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [sourceRef, setSourceRef] = useState<string | undefined>(undefined);
   const [showHistory, setShowHistory] = useState(false);
@@ -29,7 +34,14 @@ export function Wiki(): JSX.Element {
     pages.refresh();
   });
 
-  const current = selected ?? pages.data?.[0]?.path;
+  // A citation names a page, not a path; resolve it against the page list.
+  const requested =
+    initialPageName === undefined
+      ? undefined
+      : pages.data?.find(
+          (page) => page.name === initialPageName || page.name.endsWith(`/${initialPageName}`),
+        )?.path;
+  const current = selected ?? requested ?? pages.data?.[0]?.path;
   const page = useEngineQuery<PageDetail | undefined>(
     (client) => (current === undefined ? Promise.resolve(undefined) : client.readPage(current)),
     [current],

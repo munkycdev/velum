@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 
+import { Conversations } from './modules/Conversations.js';
 import { Journal } from './modules/Journal.js';
 import { Review } from './modules/Review.js';
 import { Settings } from './modules/Settings.js';
@@ -20,9 +21,10 @@ import type { ProposalSummary } from './engine/types.js';
 
 export const MODULES = [
   { id: 'journal', label: 'Journal', key: '1' },
-  { id: 'wiki', label: 'Wiki', key: '2' },
-  { id: 'review', label: 'Review', key: '3' },
-  { id: 'settings', label: 'Settings', key: '4' },
+  { id: 'conversations', label: 'Conversations', key: '2' },
+  { id: 'wiki', label: 'Wiki', key: '3' },
+  { id: 'review', label: 'Review', key: '4' },
+  { id: 'settings', label: 'Settings', key: '5' },
 ] as const;
 
 export type ModuleId = (typeof MODULES)[number]['id'];
@@ -38,6 +40,8 @@ export function moduleForShortcut(
 
 export function App(): JSX.Element {
   const [active, setActive] = useState<ModuleId>('journal');
+  /** Set when a citation in chat sends the user to a page. */
+  const [wikiTarget, setWikiTarget] = useState<string | undefined>(undefined);
   const captureRef = useRef<HTMLTextAreaElement | null>(null);
   const health = useEngineHealth();
 
@@ -135,7 +139,15 @@ export function App(): JSX.Element {
         </header>
         <div className="main__body">
           {active === 'journal' && <Journal captureRef={captureRef} />}
-          {active === 'wiki' && <Wiki />}
+          {active === 'conversations' && (
+            <Conversations
+              onOpenPage={(name) => {
+                setWikiTarget(name);
+                setActive('wiki');
+              }}
+            />
+          )}
+          {active === 'wiki' && <Wiki initialPageName={wikiTarget} />}
           {active === 'review' && <Review />}
           {active === 'settings' && <Settings />}
         </div>

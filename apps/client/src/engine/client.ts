@@ -5,10 +5,13 @@
 
 import type {
   CapturedJournal,
+  ConversationDetail,
+  ConversationSummary,
   Diagnostics,
   EngineEvent,
   Health,
   JournalEntry,
+  SendMessageResult,
   PageDetail,
   PageRevision,
   PageSummary,
@@ -77,6 +80,33 @@ export class EngineClient {
   async listJournal(limit = 30): Promise<JournalEntry[]> {
     const body = await this.request<{ entries: JournalEntry[] }>(`/journal?limit=${limit}`);
     return body.entries;
+  }
+
+  // ------------------------------------------------------- conversations
+
+  async listConversations(): Promise<ConversationSummary[]> {
+    const body = await this.request<{ conversations: ConversationSummary[] }>('/conversations');
+    return body.conversations;
+  }
+
+  createConversation(title?: string): Promise<ConversationSummary> {
+    return this.request<ConversationSummary>('/conversations', {
+      method: 'POST',
+      body: JSON.stringify(title === undefined ? {} : { title }),
+    });
+  }
+
+  readConversation(conversationId: string): Promise<ConversationDetail> {
+    return this.request<ConversationDetail>(
+      `/conversations/${encodeURIComponent(conversationId)}`,
+    );
+  }
+
+  sendMessage(conversationId: string, content: string): Promise<SendMessageResult> {
+    return this.request<SendMessageResult>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages`,
+      { method: 'POST', body: JSON.stringify({ content }) },
+    );
   }
 
   // ---------------------------------------------------------------- wiki
